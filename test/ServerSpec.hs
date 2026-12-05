@@ -1,6 +1,7 @@
 module ServerSpec (spec) where
 
 import Control.Concurrent.Async (withAsync)
+import Control.Concurrent.MVar (putMVar, takeMVar)
 import Control.Exception (bracket, throwIO)
 import Control.Monad (when)
 import Data.Aeson qualified as A
@@ -167,6 +168,15 @@ spec = do
                    \\"mc\":{\"final_balance\":2000,\"n_tx\":1}}"
       bad <- rawGet port "/compat/balance?active=tab"
       H.responseStatus bad `shouldBe` status400
+    it "refuses a parameter in the endpoint's own words" $ withToy id $ \_ port _ -> do
+      bad <- rawGet port "/compat/balance?active=mab|tab"
+      (H.responseStatus bad, H.responseBody bad) `shouldBe` (status400, userError' "invalid address")
+      -- the other endpoints keep the API's words
+      other <- rawGet port "/items?limit=x"
+      H.responseBody other `shouldBe` userError' "Invalid value for parameter limit: x"
+    it "answers a POST of a form too, under the operation's own name" $ withToy id $ \_ port _ -> do
+      r <- raw port methodPost "/compat/balance" [(hContentType, "application/x-www-form-urlencoded")] "active=mab"
+      H.responseBody r `shouldBe` "{\"mab\":{\"final_balance\":3000,\"n_tx\":1}}"
     it "answers text" $ withToy id $ \_ port c -> do
       call c height () `shouldReturn` Right 100
       r <- rawGet port "/compat/q/getblockcount"
@@ -214,6 +224,25 @@ spec = do
       held <- subtract start <$> liveBytes
       length xs `shouldBe` 100000
       held `shouldSatisfy` (> 5000000)
+  describe "a stream of JSON lines without end" $ do
+    it "is read one value at a time until the client stops" $ withToy id $ \_ _ c -> do
+      seen <- newIORef []
+      r <- timeout 10000000 . callEach c ticks () $ \x -> do
+        modifyIORef' seen (x :)
+        (< 10) . length <$> readIORef seen
+      r `shouldBe` Just (Right ())
+      reverse <$> readIORef seen `shouldReturn` [Number k (k * k) | k <- [0 .. 9]]
+    it "sends its status and headers before its first value" $ withToy id $ \st port _ -> do
+      _ <- takeMVar st.ticking
+      mgr <- H.newManager H.defaultManagerSettings
+      req <- H.parseRequest ("http://127.0.0.1:" <> show port <> "/ticks")
+      got <- timeout 10000000 . H.withResponse req mgr $ \res -> do
+        -- the head came with no value sent: the gate is still closed
+        let headOf = (H.responseStatus res, lookup hContentType (H.responseHeaders res))
+        putMVar st.ticking ()
+        first <- H.brRead (H.responseBody res)
+        return (headOf, first)
+      got `shouldBe` Just ((status200, Just "application/x-ndjson"), "{\"n\":0,\"square\":0}\n")
   describe "a WebSocket" $ do
     it "talks in typed messages each way" $ withToy id $ \_ _ c -> do
       r <- connect c events () $ \ch -> do

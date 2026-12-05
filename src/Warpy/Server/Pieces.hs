@@ -13,10 +13,12 @@
 -- = Pieces
 --
 -- A t'Pieces' is a list of actions, each of which reads one piece: a batch
--- of items of a JSON array, or a part of a body. The server runs the first
--- before it sends the status line, so that an error in it is answered as an
--- error of the API with its status; it then sends the first piece and runs
--- the others as the client takes them. Up to so many pieces are read and
+-- of items of a JSON array, a few lines of JSON, or a part of a body. The
+-- server runs the first before it sends the status line, so that an error
+-- in it is answered as an error of the API with its status; it then sends
+-- the first piece and runs the others as the client takes them. A first
+-- action that gives no bytes sends the status at once: a stream of events
+-- ('linePieces'), whose first may be long in coming, starts so. Up to so many pieces are read and
 -- encoded ahead, in parallel, as haskoin-store does: the database and the
 -- encoder work while the network sends. Each piece is encoded by the thread
 -- that reads it, so that the sending thread only copies bytes.
@@ -35,6 +37,7 @@
 module Warpy.Server.Pieces
   ( Pieces (..),
     arrayPieces,
+    linePieces,
     rawPieces,
     erase,
     openPieces,
@@ -81,6 +84,24 @@ arrayPieces n j batches =
     commaSeparated = \case
       [] -> mempty
       x : xs -> x <> foldMap ("," <>) xs
+
+-- | JSON values one a line ('Warpy.Response.jsonLines'), as the actions
+-- read them, batch by batch, up to so many batches ahead. The list of
+-- actions may have no end: each action waits for what happens next (an
+-- event) and gives it, and the stream lasts until the client goes. Begin
+-- it with @return []@ to send the status before the first event.
+linePieces :: Int -> Json a -> [IO [a]] -> Pieces [a]
+linePieces n j batches =
+  Pieces
+    { before = mempty,
+      between = mempty,
+      after = mempty,
+      readAhead = n,
+      actions = map (fmap encodeBatch) batches
+    }
+  where
+    -- each value with its newline, written here, in the thread that read it
+    encodeBatch xs = B.toLazyByteString (foldMap (\x -> E.fromEncoding (j.encode x) <> "\n") xs)
 
 -- | Bytes made of parts that the actions read, up to so many ahead.
 rawPieces :: Int -> [IO L.ByteString] -> Pieces o

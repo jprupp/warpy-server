@@ -5,15 +5,15 @@
 
 packages:
 - completed:
-    commit: 2f44ab01783a6a16237d5a3f6997d7aedf2c1b1c
+    commit: 24e30b42ed1bbe1101ad9939d87cf68815e78c2b
     git: https://github.com/jprupp/warpy.git
     name: warpy
     pantry-tree:
-      sha256: fe97f4d4eb7575d5c19ca39f06801daba7c168b51f9ac6c7390f2b53b77faf4e
-      size: 2363
+      sha256: 1ba1b539d947428a47d02967e2fc2a8b615a280eabf6fc6fb9d1a8f55f401de4
+      size: 2367
     version: 0.1.0
   original:
-    commit: 2f44ab01783a6a16237d5a3f6997d7aedf2c1b1c
+    commit: 24e30b42ed1bbe1101ad9939d87cf68815e78c2b
     git: https://github.com/jprupp/warpy.git
 snapshots:
 - completed:

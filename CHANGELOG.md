@@ -27,3 +27,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An error is answered with the headers that the API documents for it
   (warpy's `ErrorHeader`, through `errorAnswer`), so that what is sent is
   what the documentation shows.
+- `linePieces`: a response of JSON lines (warpy's `jsonLines`) sent as each
+  action gives its values, for a stream without end such as haskoin-store's
+  `/events`. Only the first action of any pieces runs before the status: one
+  that gives no bytes sends the status at once, so that such a stream starts
+  before its first event.

@@ -102,6 +102,7 @@ import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -226,7 +227,7 @@ routeOf e act =
       bodyLimit = case bodyOf e.request of
         b : _ -> Just b.maxBytes
         [] -> Nothing,
-      alsoPosted = e.alsoPosted,
+      alsoPosted = isJust e.alsoPosted,
       bodies = length (bodyOf e.request),
       described = document e,
       action = Http act
@@ -441,26 +442,31 @@ application s routes
               !between = pieces.between
               !after = pieces.after
           (pull, stop) <- openPieces pieces
-          first <- tryHandler (nextPiece pull)
+          -- only the first action runs before the status: one that gives no
+          -- bytes sends the status at once, for a stream whose first piece
+          -- may be long in coming
+          first <- tryHandler pull
           case first of
             Left ex -> stop >> failed ex respond
             Right firstPiece ->
               respond . Wai.responseStream st hs $ \write flush ->
                 flip Ex.finally stop $ do
                   write before
+                  flush
+                  -- wrote: whether a piece is written, and a separator is
+                  -- due before the next
+                  let loop wrote =
+                        nextPiece pull >>= \case
+                          Nothing -> return ()
+                          Just more -> do
+                            write ((if wrote then between else mempty) <> B.lazyByteString more)
+                            flush
+                            loop True
                   case firstPiece of
                     Nothing -> return ()
-                    Just bytes -> do
-                      write (B.lazyByteString bytes)
-                      flush
-                      let loop =
-                            nextPiece pull >>= \case
-                              Nothing -> return ()
-                              Just more -> do
-                                write (between <> B.lazyByteString more)
-                                flush
-                                loop
-                      loop
+                    Just bytes
+                      | L.null bytes -> loop False
+                      | otherwise -> write (B.lazyByteString bytes) >> flush >> loop True
                   write after
     -- the next piece that is not empty
     nextPiece pull =

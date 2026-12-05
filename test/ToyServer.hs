@@ -19,6 +19,7 @@ where
 import Control.Exception (throwIO)
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
+import Control.Concurrent.MVar (MVar, newMVar, readMVar)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -31,12 +32,15 @@ import Warpy.Server
 -- | What the toy server keeps.
 data State = State
   { notes :: !(IORef (Map ByteString ())),
-    healthy :: !(IORef Bool)
+    healthy :: !(IORef Bool),
+    -- | full when the stream of @\/ticks@ may begin: what it waits for
+    -- before its first number, as @\/events@ waits for an event
+    ticking :: !(MVar ())
   }
 
--- | A new state: no notes, healthy.
+-- | A new state: no notes, healthy, and @\/ticks@ free to begin.
 newState :: IO State
-newState = State <$> newIORef Map.empty <*> newIORef True
+newState = State <$> newIORef Map.empty <*> newIORef True <*> newMVar ()
 
 -- | The routes of the toy server, on a network.
 routes :: Net -> State -> [Route () ()]
@@ -57,6 +61,11 @@ routes net st =
           batch = 1000
           pages = [[k .. min final (k + batch) - 1] | k <- [0, batch .. final - 1]]
       return (arrayPieces 4 numberJson [return [Number k (k * k) | k <- page] | page <- pages]),
+    -- a stream without end: the status at once, then a number each time
+    -- one is asked for, after the first waits for the gate
+    servePieces ticks $ \() ->
+      return . linePieces 1 numberJson $
+        return [] : (readMVar st.ticking >> return [Number 0 0]) : [return [Number k (k * k)] | k <- [1 ..]],
     serve health $ \() -> do
       ok <- atomicModifyIORef' st.healthy (\h -> (h, h))
       return (Health ok (Just 100) ["the toy is unwell" | not ok]),

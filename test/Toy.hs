@@ -58,6 +58,7 @@ module Toy
     listItems,
     postNote,
     numbers,
+    ticks,
     health,
     balances,
     height,
@@ -297,6 +298,13 @@ numbers =
   tagged ["Numbers"] $
     get "Numbers and their squares" (segment "numbers" *> required "count" natural Prelude.id) (jsonList numberJson)
 
+-- | @\/ticks@: numbers, one JSON value a line, as haskoin-store's
+-- @\/events@ streams what happens, for as long as the client reads.
+ticks :: Endpoint () [Number]
+ticks =
+  tagged ["Numbers"] . exampleAnswers [[Number 1 1, Number 2 4]] $
+    get "Numbers as they come" (segment "ticks") (jsonLines numberJson)
+
 -- | The errors of the toy API, in the JSON of haskoin-store's.
 data ToyError
   = NotFound
@@ -502,9 +510,13 @@ balancesJson net =
 balances :: Net -> Endpoint [Address] (Map Address Balance)
 balances net =
   errorsAt [status400] . tagged ["Compatibility"] $
-    get "Balances of addresses" request (json (balancesJson net))
+    alsoPostAs "postBalances" "Balances of many addresses" (Just "As the GET, with the addresses in a form.") $
+      get "Balances of addresses" request (json (balancesJson net))
   where
-    request = path "compat/balance" *> required "active" (separatedOrEmpty "|," (address net)) Prelude.id
+    -- Blockchain.info's words for any address that it cannot read
+    request =
+      path "compat/balance"
+        *> refusedWith "invalid address" (required "active" (separatedOrEmpty "|," (address net)) Prelude.id)
 
 -- | @GET \/compat\/q\/getblockcount@: a number, as text.
 height :: Endpoint () Natural
@@ -674,6 +686,7 @@ describedApi net =
     document (listItems limits),
     document postNote,
     document numbers,
+    document ticks,
     document health,
     document (balances net),
     document height,
