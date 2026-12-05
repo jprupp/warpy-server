@@ -100,7 +100,8 @@ apiErrors =
       notFound = NotFound,
       methodNotAllowed = const NotAllowed,
       internal = \_ -> return Internal,
-      documented = [(status400, "Bad request", string), (status404, "Not found", string)]
+      documented = [(status400, "Bad request", string), (status404, "Not found", string)],
+      headers = []
     }
   where
     message = E.text
@@ -134,7 +135,10 @@ Warp needs the threaded runtime: compile with `-threaded`. While it runs,
 A handler stops with an error of the API by throwing it, with `throwIO`, as
 an exception that the API's `caught` recognises (`fromException` above). The
 server answers it with the API's `encode`: its status, its headers and its
-JSON, as `NotFound` is answered 404 in the example.
+JSON, as `NotFound` is answered 404 in the example. A header that the API
+documents for some errors, as `Retry-After` on a 503, is an `ErrorHeader` of
+its `headers`: the server sends the value it gives for the error, and the
+documentation shows it.
 
 Any other exception, an `error`, a failed pattern or an `IOException`, is
 given to the API's `internal`, which may log it, and returns the error to

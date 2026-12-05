@@ -80,6 +80,7 @@ import Data.Aeson.Key qualified as K
 import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (Parser, parseMaybe)
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -169,13 +170,16 @@ instance Arbitrary GetItem where
 -- | @GET \/item\/{id}?brief=true@: a capture and a flag.
 getItem :: Endpoint GetItem Item
 getItem =
-  errorsAt [status404] . tagged ["Items"] $
-    get "An item by its number" request (json itemJson)
+  exampleAnswers [Item (ItemId 7) "lamp" ["light"] (Just 1200)]
+    . documentError toyErrors "No item has this number." NotFound
+    . tagged ["Items"]
+    $ get "An item by its number" request (json itemJson)
   where
     request =
       GetItem
         <$ segment "item"
-        <*> capture "id" itemId (.id)
+        -- an example of this parameter, not of every item number
+        <*> capture "id" (withCodecExamples [ItemId 7] itemId) (.id)
         <*> flag "brief" "Leave the tags out" (.brief)
 
 -- | @GET \/item\/best@: a fixed path where a capture could be, and no input.
@@ -222,8 +226,11 @@ instance Arbitrary ListItems where
 -- pipes or commas.
 listItems :: Limits -> Endpoint ListItems [Item]
 listItems lim =
-  alsoPost . errorsAt [status400] . tagged ["Items"] $
-    get "Items, a page at a time" request (jsonList itemJson)
+  alsoPost
+    . errorsAt [status400]
+    . documentError toyErrors "Too busy to list items now." Busy
+    . tagged ["Items"]
+    $ get "Items, a page at a time" request (jsonList itemJson)
   where
     request =
       ListItems
@@ -247,7 +254,11 @@ listItems lim =
 -- answered 202 when new and 200 when known, as the store's transactions.
 postNote :: Endpoint ByteString (Bool, Text)
 postNote =
-  errorsAt [status400, status413] . tagged ["Notes"] $
+  exampleRequests [BS.pack [1, 2, 255]]
+    . exampleAnswers [(True, "0102ff")]
+    . errorsAt [status400, status413]
+    . tagged ["Notes"]
+    $
     post "Keep a note" (segment "notes" *> body (textBody "text/plain" 1000 (spaced hex)) Prelude.id) $
       statuses [(status202, "Kept"), (status200, "Known already")] pick $
         json noteJson
@@ -293,6 +304,8 @@ data ToyError
   | TooLarge
   | Conflict ![Text]
   | WrongMethod ![ByteString]
+  | -- | too busy for now: ask again in a second
+    Busy
   deriving stock (Eq, Show)
 
 instance Exception ToyError
@@ -316,7 +329,19 @@ toyErrors =
           (status405, "The path does not take this method", schema),
           (status409, "More than one thing matches", schema),
           (status413, "The request is too large", schema),
-          (status500, "Server error", schema)
+          (status500, "Server error", schema),
+          (status503, "The server is busy", schema)
+        ],
+      headers =
+        [ ErrorHeader
+            { name = "Retry-After",
+              description = "Seconds after which to ask again",
+              schema = integerBetween (Just 0) Nothing,
+              statuses = [status503],
+              value = \case
+                Busy -> Just "1"
+                _ -> Nothing
+            }
         ]
     }
   where
@@ -330,6 +355,7 @@ toyErrors =
       TooLarge -> status413
       Conflict _ -> status409
       WrongMethod _ -> status405
+      Busy -> status503
     extra _ = []
     fields = \case
       NotFound -> pair2 "not-found-or-invalid-arg" "Item not found or argument invalid"
@@ -338,6 +364,7 @@ toyErrors =
       TooLarge -> pair2 "request-too-large" "Request too large"
       Conflict xs -> pair2 "multiple-tx-index" "Multiple txs match that index" <> E.pair "txids" (E.list E.text xs)
       WrongMethod _ -> pair2 "method-not-allowed" "Method not allowed"
+      Busy -> pair2 "server-busy" "Server busy"
     pair2 :: Text -> Text -> E.Series
     pair2 e m = E.pair "error" (E.text e) <> E.pair "message" (E.text m)
     dec :: Value -> Parser ToyError
@@ -350,6 +377,7 @@ toyErrors =
         "request-too-large" -> return TooLarge
         "multiple-tx-index" -> Conflict <$> o .: "txids"
         "method-not-allowed" -> return (WrongMethod [])
+        "server-busy" -> return Busy
         _ -> fail "not an error of the toy API"
 
 -- | A health report.
@@ -391,7 +419,9 @@ healthJson =
 -- is bad.
 health :: Endpoint () Health
 health =
-  tagged ["Health"] $
+  exampleAnswers [Health True (Just 100) [], Health False (Just 100) ["the toy is unwell"]]
+    . tagged ["Health"]
+    $
     get "The health of the server" (segment "health") $
       withHeaders [("Retry-After", "Seconds before asking again, when unhealthy")] retry $
         statuses [(status200, "Healthy"), (status503, "Unhealthy")] (\h -> if h.ok then status200 else status503) $

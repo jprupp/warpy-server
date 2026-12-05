@@ -24,3 +24,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Swagger UI 5.36.0, vendored and embedded, at paths that the application
   chooses (`DocsPaths`).
 - Cross-origin middlewares (`Warpy.Cors`).
+- An error is answered with the headers that the API documents for it
+  (warpy's `ErrorHeader`, through `errorAnswer`), so that what is sent is
+  what the documentation shows.

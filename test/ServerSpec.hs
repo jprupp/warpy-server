@@ -1,7 +1,7 @@
 module ServerSpec (spec) where
 
 import Control.Concurrent.Async (withAsync)
-import Control.Exception (bracket)
+import Control.Exception (bracket, throwIO)
 import Control.Monad (when)
 import Data.Aeson qualified as A
 import Data.Aeson.KeyMap qualified as KM
@@ -284,6 +284,14 @@ spec = do
           r <- rawGet port "/item/best"
           (H.responseStatus r, H.responseBody r)
             `shouldBe` (status500, "{\"error\":\"server-error\",\"message\":\"Server error\"}")
+    it "sends the headers that the API documents for an error" $ do
+      let busy = [serve bestItem (\() -> throwIO Busy)]
+      case application (defaultSettings toyInfo toyErrors) busy of
+        Left ps -> expectationFailure (T.unpack (T.unlines ps))
+        Right app -> Warp.testWithApplication (return app) $ \port -> do
+          r <- rawGet port "/item/best"
+          (H.responseStatus r, lookup "Retry-After" (H.responseHeaders r)) `shouldBe` (status503, Just "1")
+          H.responseBody r `shouldBe` "{\"error\":\"server-busy\",\"message\":\"Server busy\"}"
   describe "the application's work around requests" $ do
     it "runs after routing and before parsing, and may answer itself" $ do
       let busy s = s {around = \_ i _ respond next -> if i.name == "items" then respond tooMany else next ()}

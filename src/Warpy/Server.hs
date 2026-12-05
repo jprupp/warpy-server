@@ -123,7 +123,7 @@ import Network.WebSockets qualified as WS
 import Warpy.Client (channelOf)
 import Warpy.Docs (DocsPaths (..), Site, answerDocs, docsUnder, site)
 import Warpy.Endpoint (Endpoint (..))
-import Warpy.Error (Errors (..), ParamError (..))
+import Warpy.Error (Errors (..), ParamError (..), errorAnswer)
 import Warpy.OpenApi (Described, Info (..), document, documentSocket, openApi)
 import Warpy.Request
   ( BodyDoc (..),
@@ -332,12 +332,13 @@ defaultSettings i errs =
 
 -- | The OpenAPI file of routes, or what is wrong with it.
 openApiOf :: Settings e r m -> [Route r m] -> Either [Text] Tree
-openApiOf s routes = openApi s.apiInfo s.errors.documented (map (.described) routes)
+openApiOf s routes = openApi s.apiInfo s.errors (map (.described) routes)
 
--- | The response of an error of the API.
+-- | The response of an error of the API: its status, its headers, those of
+-- the API's documented t'Warpy.Error.ErrorHeader's included, and its JSON.
 errorResponse :: Errors e -> e -> Wai.Response
 errorResponse errs e =
-  let (st, hs, enc) = errs.encode e
+  let (st, hs, enc) = errorAnswer errs e
    in Wai.responseLBS st ((hContentType, "application/json") : hs) (E.encodingToLazyByteString enc)
 
 -- | The application of routes, or what is wrong with them: two routes of
