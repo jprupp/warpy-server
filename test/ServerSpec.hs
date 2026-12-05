@@ -1,0 +1,317 @@
+module ServerSpec (spec) where
+
+import Control.Concurrent.Async (withAsync)
+import Control.Exception (bracket)
+import Control.Monad (when)
+import Data.Aeson qualified as A
+import Data.Aeson.KeyMap qualified as KM
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as C
+import Data.ByteString.Lazy qualified as L
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
+import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Yaml qualified as Y
+import GHC.Stats (RTSStats (..), GCDetails (..), getRTSStats)
+import Network.HTTP.Client qualified as H
+import Network.HTTP.Types
+import Network.Socket qualified as S
+import Network.Wai qualified as Wai
+import Network.Wai.Handler.Warp qualified as Warp
+import System.Directory (getTemporaryDirectory, removeFile)
+import System.Mem (performMajorGC)
+import System.Timeout (timeout)
+import Test.Hspec
+import Toy
+import ToyServer
+import Warpy
+import Warpy.Server
+
+-- | The toy application with settings, or a failed test.
+toyApp :: (Settings ToyError () () -> Settings ToyError () ()) -> State -> IO Wai.Application
+toyApp change st = case application (change (defaultSettings toyInfo toyErrors)) (routes Main st) of
+  Left ps -> fail (T.unpack (T.unlines ps))
+  Right app -> return app
+
+-- | Run the toy server on a port of the loopback, and a client of it.
+withToy :: (Settings ToyError () () -> Settings ToyError () ()) -> (State -> Int -> Client ToyError -> IO a) -> IO a
+withToy change act = do
+  st <- newState
+  app <- toyApp change st
+  Warp.testWithApplication (return app) $ \port -> do
+    c <- newClient toyErrors defaultTransportSettings ("http://127.0.0.1:" <> T.pack (show port) <> "/")
+    either (fail . T.unpack) (act st port) c
+
+-- | A request as it is, for what the client does not show: statuses,
+-- headers, exact bodies.
+raw :: Int -> Method -> ByteString -> RequestHeaders -> L.ByteString -> IO (H.Response L.ByteString)
+raw port m target hs b = do
+  mgr <- H.newManager H.defaultManagerSettings
+  req <- H.parseRequest ("http://127.0.0.1:" <> show port <> C.unpack target)
+  H.httpLbs req {H.method = m, H.requestHeaders = hs, H.requestBody = H.RequestBodyLBS b, H.redirectCount = 0} mgr
+
+rawGet :: Int -> ByteString -> IO (H.Response L.ByteString)
+rawGet port target = raw port methodGet target [] ""
+
+-- | The servers of an OpenAPI file.
+serversOf :: A.Value -> Maybe [A.Value]
+serversOf = \case
+  A.Object o -> case KM.lookup "servers" o of
+    Just (A.Array xs) -> Just (foldr (:) [] xs)
+    _ -> Nothing
+  _ -> Nothing
+
+-- | The exact body of the API's error for a parameter.
+userError' :: Text -> L.ByteString
+userError' m = L.fromStrict ("{\"error\":\"user-error\",\"message\":" <> L.toStrict (A.encode m) <> "}")
+
+notFoundBody :: L.ByteString
+notFoundBody = "{\"error\":\"not-found-or-invalid-arg\",\"message\":\"Item not found or argument invalid\"}"
+
+spec :: Spec
+spec = do
+  describe "a JSON GET with a capture and a flag" $ do
+    it "answers the typed call" $ withToy id $ \_ _ c -> do
+      call c getItem (GetItem (ItemId 7) False) `shouldReturn` Right (Item (ItemId 7) "lamp" ["light"] (Just 1200))
+      call c getItem (GetItem (ItemId 7) True) `shouldReturn` Right (Item (ItemId 7) "lamp" [] (Just 1200))
+    it "gives the API's error as a value" $ withToy id $ \_ _ c ->
+      call c getItem (GetItem (ItemId 8) False) `shouldReturn` Left (Refused status404 NotFound)
+    it "answers the error's exact JSON" $ withToy id $ \_ port _ -> do
+      r <- rawGet port "/item/8"
+      H.responseStatus r `shouldBe` status404
+      H.responseBody r `shouldBe` notFoundBody
+  describe "the router" $ do
+    it "takes a fixed segment before a capture" $ withToy id $ \_ _ c ->
+      call c bestItem () `shouldReturn` Right (Item (ItemId 1) "best" [] Nothing)
+    it "answers a capture that does not parse as not found" $ withToy id $ \_ port _ -> do
+      r <- rawGet port "/item/zzz"
+      (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
+    it "ignores a trailing slash" $ withToy id $ \_ port _ -> do
+      r <- rawGet port "/item/7/"
+      H.responseStatus r `shouldBe` status200
+    it "answers a wrong method 405 with the methods of the path in Allow" $ withToy id $ \_ port _ -> do
+      r <- raw port methodDelete "/item/7" [] ""
+      H.responseStatus r `shouldBe` status405
+      lookup "Allow" (H.responseHeaders r) `shouldBe` Just "GET, HEAD"
+      H.responseBody r `shouldBe` "{\"error\":\"method-not-allowed\",\"message\":\"Method not allowed\"}"
+      posted <- raw port methodDelete "/items" [] ""
+      lookup "Allow" (H.responseHeaders posted) `shouldBe` Just "GET, HEAD, POST"
+    it "names in Allow what a middleware answers on every path" $
+      withToy (\s -> s {alsoAllowed = [methodOptions]}) $ \_ port _ -> do
+        r <- raw port methodPut "/item/7" [] ""
+        lookup "Allow" (H.responseHeaders r) `shouldBe` Just "GET, HEAD, OPTIONS"
+    it "keeps a 404 for a wrong method when the settings say so" $
+      withToy (\s -> s {wrongMethod = NotFound404}) $ \_ port _ -> do
+        r <- raw port methodDelete "/item/7" [] ""
+        (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
+    it "answers HEAD as GET, without the body" $ withToy id $ \_ port _ -> do
+      r <- raw port methodHead "/item/7" [] ""
+      H.responseStatus r `shouldBe` status200
+      lookup hContentType (H.responseHeaders r) `shouldBe` Just "application/json"
+      H.responseBody r `shouldBe` ""
+    it "refuses at start two routes of one method and path" $ do
+      st <- newState
+      let twice = application (defaultSettings toyInfo toyErrors) (routes Main st <> take 1 (routes Main st))
+      either (const True) (const False) twice `shouldBe` True
+  describe "query parameters" $ do
+    it "takes defaults, limits and lists" $ withToy id $ \_ _ c -> do
+      Right xs <- call c (listItems limits) (ListItems ["a", "b"] Descending 2 5)
+      map (.id) xs `shouldBe` [ItemId 5, ItemId 6]
+      map (.tags) xs `shouldBe` [["a", "b"], ["a", "b"]]
+    it "reads a list split on pipes and commas" $ withToy id $ \_ port _ -> do
+      r <- rawGet port "/items?tags=a|b,c&limit=1"
+      H.responseBody r `shouldBe` "[{\"id\":0,\"name\":\"item\",\"tags\":[\"a\",\"b\",\"c\"],\"price\":null}]"
+    it "refuses a limit above the server's maximum" $ withToy id $ \_ port _ -> do
+      r <- rawGet port "/items?limit=5000"
+      H.responseStatus r `shouldBe` status400
+      H.responseBody r `shouldBe` userError' "Invalid value for parameter limit: 5000"
+    it "refuses unknown parameters, all named" $ withToy id $ \_ port _ -> do
+      r <- rawGet port "/items?foo=1&bar=2"
+      (H.responseStatus r, H.responseBody r) `shouldBe` (status400, userError' "Unknown parameter: foo, bar")
+    it "answers the handler's own error" $ withToy id $ \_ port _ -> do
+      r <- rawGet port "/items?offset=20000"
+      H.responseBody r `shouldBe` userError' "offset exceeded: 20000 > 10000"
+    it "takes the parameters in a form under POST" $ withToy id $ \_ port _ -> do
+      r <- raw port methodPost "/items" [(hContentType, "application/x-www-form-urlencoded")] "tags=x&limit=2"
+      H.responseStatus r `shouldBe` status200
+      length <$> A.decode @[A.Value] (H.responseBody r) `shouldBe` Just 2
+  describe "a POST of hexadecimal text" $ do
+    it "answers 202 when new and 200 when known" $ withToy id $ \_ port c -> do
+      call c postNote (BS.pack [1, 2, 255]) `shouldReturn` Right (True, "0102ff")
+      call c postNote (BS.pack [1, 2, 255]) `shouldReturn` Right (False, "0102ff")
+      r <- raw port methodPost "/notes" [] " 0a0b\n0c "
+      H.responseStatus r `shouldBe` status202
+    it "refuses a body that is not hexadecimal" $ withToy id $ \_ port _ -> do
+      r <- raw port methodPost "/notes" [] "zz"
+      H.responseStatus r `shouldBe` status400
+    it "refuses a body over its limit with 413" $ withToy id $ \_ port _ -> do
+      r <- raw port methodPost "/notes" [] (L.replicate 2000 0x30)
+      H.responseStatus r `shouldBe` status413
+  describe "a health report" $
+    it "is answered 503 with its body and Retry-After when bad, and read as a report" $ withToy id $ \st port c -> do
+      call c health () `shouldReturn` Right (Health True (Just 100) [])
+      writeIORef st.healthy False
+      call c health () `shouldReturn` Right (Health False (Just 100) ["the toy is unwell"])
+      r <- rawGet port "/health"
+      H.responseStatus r `shouldBe` status503
+      lookup "Retry-After" (H.responseHeaders r) `shouldBe` Just "5"
+  describe "Blockchain.info's style" $ do
+    it "takes addresses of the server's network, split on pipes" $ withToy id $ \_ port c -> do
+      call c (balances Main) [Address "mab", Address "mc"]
+        `shouldReturn` Right (Map.fromList [(Address "mab", Balance 3000 1), (Address "mc", Balance 2000 1)])
+      r <- rawGet port "/compat/balance?active=mab|mc"
+      H.responseBody r
+        `shouldBe` "{\"mab\":{\"final_balance\":3000,\"n_tx\":1},\
+                   \\"mc\":{\"final_balance\":2000,\"n_tx\":1}}"
+      bad <- rawGet port "/compat/balance?active=tab"
+      H.responseStatus bad `shouldBe` status400
+    it "answers text" $ withToy id $ \_ port c -> do
+      call c height () `shouldReturn` Right 100
+      r <- rawGet port "/compat/q/getblockcount"
+      lookup hContentType (H.responseHeaders r) `shouldBe` Just "text/plain; charset=utf-8"
+      H.responseBody r `shouldBe` "100"
+    it "answers JSON or hexadecimal, as a parameter chooses" $ withToy id $ \_ _ c -> do
+      call c rawTx (RawTx (BS.pack [0xab]) AsJson) `shouldReturn` Right (Left (TxJson "ab" 250))
+      call c rawTx (RawTx (BS.pack [0xab]) AsHex) `shouldReturn` Right (Right "0100ab")
+  describe "database statistics" $
+    it "writes null for what is not known" $ withToy id $ \_ port c -> do
+      r <- rawGet port "/dbstats"
+      H.responseBody r
+        `shouldBe` "{\"time\":1764900000,\"cache\":{\"capacity\":1073741824,\"usage\":null},\
+                   \\"families\":[{\"name\":\"default\",\"live_data\":4096,\"files_by_level\":[1,null]}]}"
+      fmap (.cache) <$> call c dbStats () `shouldReturn` Right (Cache (Just 1073741824) Nothing)
+  describe "a list of 100,000 items sent in pieces" $ do
+    it "is read one item at a time, in constant memory" $ withToy id $ \_ _ c -> do
+      performMajorGC
+      start <- liveBytes
+      count <- newIORef (0 :: Int)
+      samples <- newIORef []
+      r <- timeout 60000000 . callEach c numbers 100000 $ \x -> do
+        k <- readIORef count
+        when (x /= Number k (k * k)) (fail ("item " <> show k <> " is " <> show x))
+        writeIORef count (k + 1)
+        -- the live memory after a collection, every 10,000 items: what
+        -- both ends hold at that moment
+        when (k `mod` 10000 == 0) $ do
+          performMajorGC
+          -- signed: memory freed since the start makes a sample negative
+          liveBytes >>= \b -> modifyIORef' samples ((k, toInteger b - toInteger start) :)
+        return True
+      r `shouldBe` Just (Right ())
+      readIORef count `shouldReturn` 100000
+      -- the whole list would hold 100,000 items of six words and more, and
+      -- 2.4 MB of JSON: pieces of 1,000 items, four ahead, hold a few
+      -- hundred kilobytes
+      grown <- reverse <$> readIORef samples
+      grown `shouldSatisfy` all ((< 1500000) . snd)
+    it "would hold megabytes if read whole, which shows that the measure sees them" $ withToy id $ \_ _ c -> do
+      performMajorGC
+      start <- liveBytes
+      Right xs <- call c numbers 100000
+      performMajorGC
+      held <- subtract start <$> liveBytes
+      length xs `shouldBe` 100000
+      held `shouldSatisfy` (> 5000000)
+  describe "a WebSocket" $ do
+    it "talks in typed messages each way" $ withToy id $ \_ _ c -> do
+      r <- connect c events () $ \ch -> do
+        ch.send (Subscribe ["a", "b"])
+        sequence [ch.receive, ch.receive, ch.receive]
+      r `shouldBe` Right [Message (Event "a" 1), Message (Event "b" 2), Closed 1000 "done"]
+    it "lets the handler close on a message that does not decode" $ withToy id $ \_ _ c -> do
+      let wrong = websocket "Wrong" (segment "events") eventJson eventJson
+      r <- connect c wrong () $ \ch -> ch.send (Event "x" 1) >> ch.receive
+      r `shouldBe` Right (Closed 1008 "not a subscription")
+  describe "the documentation site" $ do
+    it "serves the page, which loads Swagger UI from the package" $ withToy id $ \_ port _ -> do
+      moved <- rawGet port "/docs"
+      lookup hLocation (H.responseHeaders moved) `shouldBe` Just "/docs/"
+      page <- rawGet port "/docs/"
+      L.toStrict (H.responseBody page) `shouldSatisfy` BS.isInfixOf "swagger-ui-5.36.0/swagger-ui-bundle.js"
+      bundle <- rawGet port "/docs/swagger-ui-5.36.0/swagger-ui-bundle.js"
+      H.responseStatus bundle `shouldBe` status200
+      L.length (H.responseBody bundle) `shouldSatisfy` (> 1000000)
+      lookup hCacheControl (H.responseHeaders bundle) `shouldBe` Just "public, max-age=31536000, immutable"
+      licence <- rawGet port "/docs/swagger-ui-5.36.0/LICENSE"
+      L.toStrict (H.responseBody licence) `shouldSatisfy` BS.isInfixOf "Apache License"
+    it "serves the same file as JSON and YAML" $ withToy id $ \_ port _ -> do
+      j <- rawGet port "/docs/openapi.json"
+      y <- rawGet port "/docs/openapi.yaml"
+      let fromJson = A.decode @A.Value (H.responseBody j)
+          fromYaml = either (const Nothing) Just (Y.decodeEither' @A.Value (L.toStrict (H.responseBody y)))
+      fromJson `shouldSatisfy` (/= Nothing)
+      fromYaml `shouldBe` fromJson
+    it "sends the requests of the page to the root of the API, relative to the file" $ withToy id $ \_ port _ -> do
+      j <- rawGet port "/docs/openapi.json"
+      (serversOf =<< A.decode (H.responseBody j)) `shouldBe` Just [A.object [("url", "../")]]
+    it "serves at the paths of a site that it replaces, as haskoin-store's" $ do
+      let storePaths = DocsPaths {page = [], json = ["openapi.json"], yaml = Just ["swagger.yaml"], assets = []}
+      withToy (\s -> s {docs = Just storePaths}) $ \_ port _ -> do
+        page <- rawGet port "/"
+        H.responseStatus page `shouldBe` status200
+        L.toStrict (H.responseBody page) `shouldSatisfy` BS.isInfixOf "url: \"openapi.json\""
+        L.toStrict (H.responseBody page) `shouldSatisfy` BS.isInfixOf "href=\"swagger-ui-5.36.0/swagger-ui.css\""
+        j <- rawGet port "/openapi.json"
+        (serversOf =<< A.decode (H.responseBody j)) `shouldBe` Just [A.object [("url", "./")]]
+        y <- rawGet port "/swagger.yaml"
+        (H.responseStatus y, lookup hContentType (H.responseHeaders y)) `shouldBe` (status200, Just "application/yaml")
+        old <- rawGet port "/docs/openapi.yaml"
+        H.responseStatus old `shouldBe` status404
+        css <- rawGet port "/swagger-ui-5.36.0/swagger-ui.css"
+        H.responseStatus css `shouldBe` status200
+    it "reads the file from another folder by a relative address" $ do
+      let apart = DocsPaths {page = ["docs"], json = ["openapi.json"], yaml = Nothing, assets = ["static"]}
+      withToy (\s -> s {docs = Just apart}) $ \_ port _ -> do
+        page <- rawGet port "/docs/"
+        let shown = L.toStrict (H.responseBody page)
+        shown `shouldSatisfy` BS.isInfixOf "url: \"../openapi.json\""
+        shown `shouldSatisfy` BS.isInfixOf "href=\"../static/swagger-ui-5.36.0/swagger-ui.css\""
+        css <- rawGet port "/static/swagger-ui-5.36.0/swagger-ui.css"
+        H.responseStatus css `shouldBe` status200
+        yaml <- rawGet port "/docs/openapi.yaml"
+        H.responseStatus yaml `shouldBe` status404
+  describe "a handler's failure" $ do
+    it "is answered with the API's error that the handler threw" $ withToy id $ \_ port _ -> do
+      r <- rawGet port "/items?offset=20000"
+      H.responseStatus r `shouldBe` status400
+    it "is answered with the API's internal error when it is anything else" $ do
+      let failing = [serve bestItem (\() -> error "a bug")]
+      case application (defaultSettings toyInfo toyErrors) failing of
+        Left ps -> expectationFailure (T.unpack (T.unlines ps))
+        Right app -> Warp.testWithApplication (return app) $ \port -> do
+          r <- rawGet port "/item/best"
+          (H.responseStatus r, H.responseBody r)
+            `shouldBe` (status500, "{\"error\":\"server-error\",\"message\":\"Server error\"}")
+  describe "the application's work around requests" $ do
+    it "runs after routing and before parsing, and may answer itself" $ do
+      let busy s = s {around = \_ i _ respond next -> if i.name == "items" then respond tooMany else next ()}
+          tooMany = Wai.responseLBS status429 [] "busy"
+      withToy busy $ \_ port c -> do
+        r <- rawGet port "/items?limit=notanumber"
+        H.responseStatus r `shouldBe` status429
+        call c getItem (GetItem (ItemId 7) False) `shouldReturn` Right (Item (ItemId 7) "lamp" ["light"] (Just 1200))
+    it "comes after the refusal of unknown parameters, as in haskoin-store" $ do
+      let busy s = s {around = \_ _ _ respond _ -> respond (Wai.responseLBS status429 [] "busy")}
+      withToy busy $ \_ port _ -> do
+        r <- rawGet port "/items?foo=1"
+        H.responseStatus r `shouldBe` status400
+  describe "a Unix socket" $
+    it "carries calls" $ do
+      tmp <- getTemporaryDirectory
+      let file = tmp <> "/warpy-spec.sock"
+      st <- newState
+      app <- toyApp id st
+      bracket (unixListener file) (\s -> S.close s >> removeFile file) $ \sock ->
+        withAsync (Warp.runSettingsSocket Warp.defaultSettings sock app) $ \_ -> do
+          Right t <- unixTransport defaultTransportSettings file "http://localhost/"
+          let c = Client t toyErrors
+          call c height () `shouldReturn` Right 100
+  where
+    liveBytes = (.gc.gcdetails_live_bytes) <$> getRTSStats
+    unixListener file = do
+      sock <- S.socket S.AF_UNIX S.Stream S.defaultProtocol
+      S.bind sock (S.SockAddrUnix file)
+      S.listen sock 16
+      return sock

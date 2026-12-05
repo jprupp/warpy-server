@@ -1,0 +1,25 @@
+name: CI
+
+# Built and tested twice with Stack, against the C libraries of Ubuntu and
+# with Nix, with the Haddock documentation, by the shared workflow of
+# jprupp/tools: .github/workflows/haskell-stack.yml there says more. Stack
+# takes warpy from the commit that stack.yaml pins. It also checks what a
+# change adds: no line of 120 characters or more, and no problem of the
+# comment check of haskell-dev docs.
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+# The jobs read the repository and change nothing on GitHub
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    uses: jprupp/tools/.github/workflows/haskell-stack.yml@master
+    with:
+      line-length: 120
+      docs-check: true

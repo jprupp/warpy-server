@@ -1,0 +1,30 @@
+dist
+dist-*
+cabal-dev
+*.o
+*.hi
+*.chi
+*.chs.h
+*.dyn_o
+*.dyn_hi
+.hpc
+.hsenv
+.cabal-sandbox/
+cabal.sandbox.config
+*.prof
+*.aux
+*.hp
+*.eventlog
+.stack-work/
+# The work folder of the documentation (haskell-dev docs, of jprupp/tools)
+.stack-work-docs/
+cabal.project.local
+cabal.project.local~
+.HTF/
+.ghc.environment.*
+TAGS
+tags
+# The work folder of the benchmarks, when they are built apart
+.stack-work-bench/
+# The work folder of the release build (haskell-dev, of jprupp/tools)
+.stack-work-release/

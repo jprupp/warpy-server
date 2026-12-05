@@ -1,0 +1,86 @@
+name: warpy-server
+version: 0.1.0
+synopsis: The server of warpy's JSON web APIs on Warp, with their documentation site
+description: |
+  Serves the endpoints described with the package warpy on Warp: a router
+  over a trie of path segments, typed handlers in IO, responses encoded from
+  aeson's Encoding and long lists streamed in constant memory, WebSocket
+  endpoints on the same router, a hook through which an application admits,
+  times and logs requests by route, and by default the OpenAPI file of the
+  API, as JSON and YAML, and a page that shows it with Swagger UI, vendored
+  so that it works offline, at paths the application may choose. Swagger
+  UI is Apache-2.0: its licence and notice are in data/swagger-ui. Please
+  see the README on GitHub at <https://github.com/jprupp/warpy-server#readme>;
+  the design of both packages is in warpy's DESIGN.md.
+category: Web
+author: JP Rupp
+maintainer: jprupp@protonmail.ch
+license: MIT
+license-file: LICENSE
+copyright: (c) 2026 JP Rupp
+homepage: https://github.com/jprupp/warpy-server#readme
+github: jprupp/warpy-server.git
+bug-reports: https://github.com/jprupp/warpy-server/issues
+tested-with: GHC == 9.12.4
+extra-source-files:
+  - README.md
+  - CHANGELOG.md
+  # Swagger UI, embedded in the library: Apache-2.0, with its licence and
+  # notice, which must go wherever the files go
+  - data/swagger-ui/*
+  - scripts/*
+ghc-options:
+  - -Wall
+  - -Wcompat
+  - -Wredundant-constraints
+language: GHC2024
+default-extensions:
+  - DuplicateRecordFields
+  - NoFieldSelectors
+  - OverloadedRecordDot
+  - OverloadedStrings
+dependencies:
+  - base >= 4.20 && < 5
+  - aeson >= 2.2
+  - bytestring >= 0.11
+  - text >= 2.0
+  # released together: the server reads the descriptions of this version
+  - warpy == 0.1.0
+library:
+  source-dirs: src
+  dependencies:
+    - async >= 2.2
+    - case-insensitive >= 1.2
+    - containers >= 0.6
+    - file-embed >= 0.0.15
+    - http-types >= 0.12.4
+    - network >= 3.1
+    - wai >= 3.2.4
+    - warp >= 3.4
+    - wai-websockets >= 3.0.1
+    - websockets >= 0.13
+tests:
+  spec:
+    main: Spec.hs
+    source-dirs: test
+    # -T for the statistics that the test of streaming in constant memory reads
+    ghc-options: -threaded -rtsopts "-with-rtsopts=-N4 -T"
+    build-tools:
+      - hspec-discover
+    dependencies:
+      - warpy-server
+      - warpy
+      - aeson
+      - async
+      - containers
+      - directory
+      - hspec >= 2.11
+      - http-client
+      - http-types
+      - network
+      - process
+      - QuickCheck >= 2.14
+      - wai
+      - warp >= 3.4
+      - websockets
+      - yaml >= 0.11

@@ -1,0 +1,18 @@
+# The snapshot of haskoin-store, the first user of warpy, so that they
+# build against the same packages: GHC 9.12.4.
+resolver: nightly-2026-11-07
+packages:
+  - .
+extra-deps:
+  # warpy, released with warpy-server under the same version, by a commit
+  # of its repository until both are on Hackage: the release must replace
+  # this with `warpy-0.1.0`.
+  - git: https://github.com/jprupp/warpy.git
+    commit: cd7fc9e8db64108d4eed8d8af242ed035e5ad6e5
+# For `stack --nix`, which CI runs: the one C library of the dependencies
+# is zlib, which the package zlib finds with pkg-config (its flag
+# pkg-config is on by default); websockets, http-client and warp bring it.
+nix:
+  packages:
+    - zlib
+    - pkg-config
