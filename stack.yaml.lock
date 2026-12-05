@@ -6,7 +6,7 @@
 packages:
 - completed:
     commit: b73f6a2f0d3c69c4b263d5a9edc827d39f1d82c1
-    git: /home/jprupp/Source/warpy
+    git: https://github.com/jprupp/warpy.git
     name: warpy
     pantry-tree:
       sha256: c60d7ca208dff5fc5bbd2326308cf9be1a6ee5d85c32ff797f180ddabdaf8bd9
@@ -14,7 +14,7 @@ packages:
     version: 0.1.0
   original:
     commit: b73f6a2f0d3c69c4b263d5a9edc827d39f1d82c1
-    git: /home/jprupp/Source/warpy
+    git: https://github.com/jprupp/warpy.git
 snapshots:
 - completed:
     sha256: 2c234e9f6c9b52dbbd8e0c369dd55e275f1c143474d4a984a000588d37306e2c
