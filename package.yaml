@@ -29,6 +29,8 @@ extra-source-files:
   # notice, which must go wherever the files go
   - data/swagger-ui/*
   - scripts/*
+  # the certificates of the tests of TLS: test fixtures, keys public
+  - test/data/*
 ghc-options:
   - -Wall
   - -Wcompat
@@ -82,5 +84,8 @@ tests:
       - QuickCheck >= 2.14
       - wai
       - warp >= 3.4
+      # a server of TLS for the tests of the client over TLS, with the
+      # certificates of test/data; the library leaves TLS to the application
+      - warp-tls >= 3.4
       - websockets
       - yaml >= 0.11

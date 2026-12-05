@@ -36,7 +36,11 @@ extra-source-files:
     data/swagger-ui/swagger-ui-bundle.js
     data/swagger-ui/swagger-ui-bundle.js.LICENSE.txt
     data/swagger-ui/swagger-ui.css
+    scripts/make-test-certificates.sh
     scripts/update-swagger-ui.sh
+    test/data/test-ca.pem
+    test/data/test-server-key.pem
+    test/data/test-server.pem
 
 source-repository head
   type: git
@@ -112,6 +116,7 @@ test-suite spec
     , text >=2.0
     , wai
     , warp >=3.4
+    , warp-tls >=3.4
     , warpy
     , warpy-server
     , websockets

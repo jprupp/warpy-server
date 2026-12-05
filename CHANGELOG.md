@@ -32,3 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `/events`. Only the first action of any pieces runs before the status: one
   that gives no bytes sends the status at once, so that such a stream starts
   before its first event.
+- Tests of warpy's client over TLS against the toy API served with
+  warp-tls (a test dependency only): a call and a WebSocket conversation
+  with the test authority trusted, and nothing sent when it is not or when
+  the name does not match. The certificates are test fixtures in
+  `test/data`, made by `scripts/make-test-certificates.sh`.

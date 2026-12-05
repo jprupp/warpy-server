@@ -21,6 +21,7 @@ import Network.HTTP.Types
 import Network.Socket qualified as S
 import Network.Wai qualified as Wai
 import Network.Wai.Handler.Warp qualified as Warp
+import Network.Wai.Handler.WarpTLS qualified as WarpTLS
 import System.Directory (getTemporaryDirectory, removeFile)
 import System.Mem (performMajorGC)
 import System.Timeout (timeout)
@@ -44,6 +45,32 @@ withToy change act = do
   Warp.testWithApplication (return app) $ \port -> do
     c <- newClient toyErrors defaultTransportSettings ("http://127.0.0.1:" <> T.pack (show port) <> "/")
     either (fail . T.unpack) (act st port) c
+
+-- | Run the toy server over TLS, with the certificate of the tests for
+-- localhost, on a port of the loopback, and an action with the port.
+withToyTls :: (Int -> IO a) -> IO a
+withToyTls act = do
+  app <- newState >>= toyApp id
+  let tls = WarpTLS.tlsSettings "test/data/test-server.pem" "test/data/test-server-key.pem"
+  bracket open S.close $ \sock -> do
+    port <- S.socketPort sock
+    withAsync (WarpTLS.runTLSSocket tls Warp.defaultSettings sock app) (\_ -> act (fromIntegral port))
+  where
+    open = do
+      sock <- S.socket S.AF_INET S.Stream S.defaultProtocol
+      S.bind sock (S.SockAddrInet 0 (S.tupleToHostAddress (127, 0, 0, 1)))
+      S.listen sock 16
+      return sock
+
+-- | A client of the toy API with settings, at a base URL.
+clientWith :: TransportSettings -> Text -> IO (Client ToyError)
+clientWith settings url = newClient toyErrors settings url >>= either (fail . T.unpack) return
+
+-- | Whether a call failed with nothing sent.
+unreachable :: Either (Failure e) a -> Bool
+unreachable = \case
+  Left (Unreachable _) -> True
+  _ -> False
 
 -- | A request as it is, for what the client does not show: statuses,
 -- headers, exact bodies.
@@ -253,6 +280,24 @@ spec = do
       let wrong = websocket "Wrong" (segment "events") eventJson eventJson
       r <- connect c wrong () $ \ch -> ch.send (Event "x" 1) >> ch.receive
       r `shouldBe` Right (Closed 1008 "not a subscription")
+  describe "TLS" $ do
+    let trusting = defaultTransportSettings {authorities = Just "test/data/test-ca.pem"}
+        conversation c = connect c events () $ \ch -> do
+          ch.send (Subscribe ["a"])
+          sequence [ch.receive, ch.receive]
+    it "carries a call and a WebSocket when the client trusts the server's authority" $ withToyTls $ \port -> do
+      c <- clientWith trusting ("https://localhost:" <> T.pack (show port) <> "/")
+      call c getItem (GetItem (ItemId 7) True) `shouldReturn` Right (Item (ItemId 7) "lamp" [] (Just 1200))
+      conversation c `shouldReturn` Right [Message (Event "a" 1), Closed 1000 "done"]
+    it "sends nothing to a server whose authority the client does not trust" $ withToyTls $ \port -> do
+      c <- clientWith defaultTransportSettings ("https://localhost:" <> T.pack (show port) <> "/")
+      call c getItem (GetItem (ItemId 7) True) >>= (`shouldSatisfy` unreachable)
+      conversation c >>= (`shouldSatisfy` unreachable)
+    it "sends nothing to a server whose certificate has another name" $ withToyTls $ \port -> do
+      -- the certificate is for localhost only
+      c <- clientWith trusting ("https://127.0.0.1:" <> T.pack (show port) <> "/")
+      call c getItem (GetItem (ItemId 7) True) >>= (`shouldSatisfy` unreachable)
+      conversation c >>= (`shouldSatisfy` unreachable)
   describe "the documentation site" $ do
     it "serves the page, which loads Swagger UI from the package" $ withToy id $ \_ port _ -> do
       moved <- rawGet port "/docs"
