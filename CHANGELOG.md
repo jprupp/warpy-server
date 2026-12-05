@@ -37,3 +37,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with the test authority trusted, and nothing sent when it is not or when
   the name does not match. The certificates are test fixtures in
   `test/data`, made by `scripts/make-test-certificates.sh`.
+- A body is a form of parameters when its content type says so
+  (`application/x-www-form-urlencoded`, with parameters or not), in any
+  route, and not in a `GET`, `HEAD` or `DELETE`, whose body HTTP gives no
+  meaning: such a body is not read (`readsForm`, `formsAsHttpSays`).
+  `formsInAnyMethod` reads the forms of every method, for an API that did.
+  Before, a form was read in the `POST` of an endpoint also posted whatever
+  its content type, and in no other request.
+- `fallback`: the error that answers every request that no route takes,
+  for a server that answers everything alike but a few routes (a 503 while
+  it prepares).
+- `badCapture = RefusedByRoute`: a capture that does not parse is refused
+  as a parameter of the route of the path's shape (`lookupShape`), after
+  its unknown parameters, rather than no match.
+- `serveReply`: a handler that gives what to send, its status and headers
+  its own, for an answer whose content type the request decides.
+- `arrayPiecesUntil`, `linePiecesUntil` and `rawPiecesUntil`: pieces whose
+  actions may end the body; `Pieces`' actions give a `Maybe`.
+- `observing` and `Sent`: what was answered, its status and size, told to
+  the application once it is sent.
+
+### Changed
+
+- `around` gives the rest of the work the function that it answers with,
+  so that the application can see what is sent (`Around`, `Respond`).
+- `serveSocket` and `serveSocketWith` run their handler in two steps: before
+  the upgrade, where an error of the API is answered with its status, and
+  then with the channel. `Action`'s `Socket` runs an action before the
+  upgrade too.
+- The first piece of an answer in pieces is read in the request's thread,
+  and the read ahead of the others starts once it is: an answer of one
+  piece starts no thread.
+- An unknown parameter reaches the API's `param` with the names of the
+  parameters that the route takes (warpy's `Unknown`).

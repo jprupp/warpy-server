@@ -14,6 +14,12 @@ anyText n = Variable n "Text" (const True)
 digits :: Text -> PathPiece
 digits n = Variable n "Natural" (\t -> not (T.null t) && T.all (`elem` ['0' .. '9']) t)
 
+-- | The routes of a path's shape, by name, with their captures.
+shaped :: [([PathPiece], Text)] -> [Text] -> [(Text, [(Text, Text)])]
+shaped routes segments = [(m.route, m.captures) | m <- lookupShape segments trie]
+  where
+    trie = foldl (\t (p, x) -> insert p x t) emptyTrie routes
+
 -- | The routes that take a path, by name, with their captures.
 found :: [([PathPiece], Text)] -> [Text] -> [(Text, [(Text, Text)])]
 found routes segments = [(m.route, m.captures) | m <- lookupPath segments trie]
@@ -41,3 +47,9 @@ spec = describe "the router" $ do
   it "keeps routes of one path in the order given" $ do
     let routes = [([Fixed "x"], "first"), ([Fixed "x"], "second")]
     map fst (found routes ["x"]) `shouldBe` ["first", "second"]
+  it "finds the routes of a path's shape whatever the captures hold, fixed segments first" $ do
+    let routes = [([Fixed "block", digits "height"], "height"), ([Fixed "block", Fixed "best"], "best")]
+    found routes ["block", "zzz"] `shouldBe` []
+    shaped routes ["block", "zzz"] `shouldBe` [("height", [("height", "zzz")])]
+    map fst (shaped routes ["block", "best"]) `shouldBe` ["best", "height"]
+    shaped routes ["block", "1", "x"] `shouldBe` []

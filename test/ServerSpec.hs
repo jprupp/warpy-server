@@ -3,8 +3,10 @@ module ServerSpec (spec) where
 import Control.Concurrent.Async (withAsync)
 import Control.Concurrent.MVar (putMVar, takeMVar)
 import Control.Exception (bracket, throwIO)
-import Control.Monad (when)
+import Control.Concurrent (myThreadId)
+import Control.Monad (forM_, when)
 import Data.Aeson qualified as A
+import Data.Aeson.Encoding qualified as E
 import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -143,6 +145,43 @@ spec = do
       st <- newState
       let twice = application (defaultSettings toyInfo toyErrors) (routes Main st <> take 1 (routes Main st))
       either (const True) (const False) twice `shouldBe` True
+  describe "a capture that does not parse, refused by its route" $ do
+    let byRoute s' = s' {badCapture = RefusedByRoute}
+    it "is a parameter of the route of the path's shape" $ withToy byRoute $ \_ port _ -> do
+      r <- rawGet port "/item/zzz"
+      (H.responseStatus r, H.responseBody r) `shouldBe` (status400, userError' "Invalid value for parameter id: zzz")
+    it "comes after the refusal of unknown parameters, as haskoin-store's router" $ withToy byRoute $ \_ port _ -> do
+      r <- rawGet port "/item/zzz?foo=1"
+      (H.responseStatus r, H.responseBody r) `shouldBe` (status400, userError' "Unknown parameter: foo")
+      -- no match, by default: the path is not found
+      withToy id $ \_ port' _ -> do
+        r' <- rawGet port' "/item/zzz?foo=1"
+        (H.responseStatus r', H.responseBody r') `shouldBe` (status404, notFoundBody)
+    it "leaves a fixed segment and a parsed capture to their routes" $ withToy byRoute $ \_ _ c -> do
+      call c bestItem () `shouldReturn` Right (Item (ItemId 1) "best" [] Nothing)
+      call c getItem (GetItem (ItemId 7) True) `shouldReturn` Right (Item (ItemId 7) "lamp" [] (Just 1200))
+    it "is not found under a method that the path does not take" $ withToy byRoute $ \_ port _ -> do
+      r <- raw port methodDelete "/item/zzz" [] ""
+      (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
+  describe "a fallback" $ do
+    let preparing s' = s' {fallback = Just (\_ -> return Busy)}
+        busyBody = "{\"error\":\"server-busy\",\"message\":\"Server busy\"}"
+    it "answers every path and method that no route takes with its error" $ withToy preparing $ \_ port _ -> do
+      forM_ [(methodGet, "/nothing"), (methodDelete, "/item/7"), (methodPost, "/item/best")] $ \(m, t) -> do
+        r <- raw port m t [] ""
+        (H.responseStatus r, H.responseBody r) `shouldBe` (status503, busyBody)
+        lookup "Retry-After" (H.responseHeaders r) `shouldBe` Just "1"
+    it "leaves the routes to answer" $ withToy preparing $ \_ _ c ->
+      call c height () `shouldReturn` Right 100
+  describe "an unknown parameter" $
+    it "comes to the API with the parameters that the route takes" $ do
+      let naming s' = s' {errors = toyErrors {param = naming'}}
+          naming' = \case
+            Unknown ns ks -> UserError (T.intercalate ", " ns <> " is not one of " <> T.intercalate ", " ks)
+            other -> toyErrors.param other
+      withToy naming $ \_ port _ -> do
+        r <- rawGet port "/items?limt=1"
+        H.responseBody r `shouldBe` userError' "limt is not one of tags, order, limit, offset"
   describe "query parameters" $ do
     it "takes defaults, limits and lists" $ withToy id $ \_ _ c -> do
       Right xs <- call c (listItems limits) (ListItems ["a", "b"] Descending 2 5)
@@ -165,6 +204,26 @@ spec = do
       r <- raw port methodPost "/items" [(hContentType, "application/x-www-form-urlencoded")] "tags=x&limit=2"
       H.responseStatus r `shouldBe` status200
       length <$> A.decode @[A.Value] (H.responseBody r) `shouldBe` Just 2
+  describe "forms" $ do
+    let form = [(hContentType, "application/x-www-form-urlencoded")]
+        balanceOfMab = "{\"mab\":{\"final_balance\":3000,\"n_tx\":1}}"
+    it "reads a form only when the content type says it is one" $ withToy id $ \_ port _ -> do
+      r <- raw port methodPost "/compat/balance" [(hContentType, "text/plain")] "active=mab"
+      (H.responseStatus r, H.responseBody r) `shouldBe` (status400, userError' "invalid address")
+    it "reads a form whose content type has parameters" $ withToy id $ \_ port _ -> do
+      let typed = [(hContentType, "Application/X-WWW-Form-Urlencoded; charset=utf-8")]
+      r <- raw port methodPost "/compat/balance" typed "active=mab"
+      H.responseBody r `shouldBe` balanceOfMab
+    it "reads no body of a GET, as HTTP gives it no meaning" $ withToy id $ \_ port _ -> do
+      r <- raw port methodGet "/compat/balance" form "active=mab"
+      (H.responseStatus r, H.responseBody r) `shouldBe` (status400, userError' "invalid address")
+    it "reads the form of a GET when the settings say so" $
+      withToy (\s' -> s' {readsForm = formsInAnyMethod}) $ \_ port _ -> do
+        r <- raw port methodGet "/compat/balance" form "active=mab"
+        H.responseBody r `shouldBe` balanceOfMab
+    it "takes a form posted to a route of a body as parameters, not as the body" $ withToy id $ \_ port _ -> do
+      r <- raw port methodPost "/notes" form "a=1"
+      (H.responseStatus r, H.responseBody r) `shouldBe` (status400, userError' "Unknown parameter: a")
   describe "a POST of hexadecimal text" $ do
     it "answers 202 when new and 200 when known" $ withToy id $ \_ port c -> do
       call c postNote (BS.pack [1, 2, 255]) `shouldReturn` Right (True, "0102ff")
@@ -368,7 +427,7 @@ spec = do
           H.responseBody r `shouldBe` "{\"error\":\"server-busy\",\"message\":\"Server busy\"}"
   describe "the application's work around requests" $ do
     it "runs after routing and before parsing, and may answer itself" $ do
-      let busy s = s {around = \_ i _ respond next -> if i.name == "items" then respond tooMany else next ()}
+      let busy s = s {around = \_ i _ respond next -> if i.name == "items" then respond tooMany else next () respond}
           tooMany = Wai.responseLBS status429 [] "busy"
       withToy busy $ \_ port c -> do
         r <- rawGet port "/items?limit=notanumber"
@@ -379,6 +438,77 @@ spec = do
       withToy busy $ \_ port _ -> do
         r <- rawGet port "/items?foo=1"
         H.responseStatus r `shouldBe` status400
+  describe "what was sent, told to around" $ do
+    let telling seen s' = s' {around = \_ _ _ respond next -> next () (observing (writeIORef seen . Just) respond)}
+    it "is the status and size of a whole answer and of an error" $ do
+      seen <- newIORef Nothing
+      withToy (telling seen) $ \_ port _ -> do
+        r <- rawGet port "/item/7"
+        readIORef seen `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
+        e <- rawGet port "/item/8"
+        readIORef seen `shouldReturn` Just (Sent status404 (L.length (H.responseBody e)) True)
+    it "counts an answer in pieces as it is written" $ do
+      seen <- newIORef Nothing
+      withToy (telling seen) $ \_ port _ -> do
+        r <- rawGet port "/numbers?count=5000"
+        readIORef seen `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
+  describe "a WebSocket refused before it opens" $ do
+    it "is answered with the API's error, its status and its body" $ withToy id $ \st port _ -> do
+      writeIORef st.healthy False
+      let upgrade =
+            [ ("Connection", "Upgrade"),
+              ("Upgrade", "websocket"),
+              ("Sec-WebSocket-Version", "13"),
+              ("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==")
+            ]
+      r <- raw port methodGet "/events" upgrade ""
+      (H.responseStatus r, H.responseBody r)
+        `shouldBe` (status503, "{\"error\":\"server-busy\",\"message\":\"Server busy\"}")
+    it "is a failure of the client's connect, with the status" $ withToy id $ \st _ c -> do
+      writeIORef st.healthy False
+      r <- connect c events () (\_ -> return ())
+      r `shouldSatisfy` \case
+        Left (Unexpected st' _) -> st' == status503
+        _ -> False
+  describe "pieces" $ do
+    let served rs act = case application (defaultSettings toyInfo toyErrors) rs of
+          Left ps -> expectationFailure (T.unpack (T.unlines ps))
+          Right app -> Warp.testWithApplication (return app) act
+    it "end where an action says so, the body whole, the actions after it not waited for" $ do
+      let ending =
+            arrayPiecesUntil 4 numberJson $
+              [return (Just [Number 1 1]), return (Just [Number 2 4]), return Nothing]
+                <> repeat (throwIO ServerError)
+      served [servePieces numbers (\_ -> return ending)] $ \port -> do
+        r <- rawGet port "/numbers?count=1"
+        (H.responseStatus r, H.responseBody r)
+          `shouldBe` (status200, "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]")
+    it "end a stream of lines, which the client reads to its end" $ do
+      let ending = linePiecesUntil 1 numberJson [return (Just [Number 3 9]), return Nothing]
+      served [servePieces ticks (\() -> return ending)] $ \port -> do
+        c <- clientWith defaultTransportSettings ("http://127.0.0.1:" <> T.pack (show port) <> "/")
+        seen <- newIORef []
+        callEach c ticks () (\x -> modifyIORef' seen (x :) >> return True) `shouldReturn` Right ()
+        readIORef seen `shouldReturn` [Number 3 9]
+    it "read the first in the thread of the request: an answer of one piece starts no thread" $ do
+      let one () = do
+            asked <- myThreadId
+            return . rawPieces 4 . pure $ do
+              reading <- myThreadId
+              return (if reading == asked then "\"same\"" else "\"other\"")
+          oneJson = Json "Word" string (E.text . T.pack) (const (fail "not read")) []
+          endpoint' = get "One" (segment "one") (json oneJson)
+      served [servePieces endpoint' one] $ \port -> do
+        r <- rawGet port "/one"
+        H.responseBody r `shouldBe` "\"same\""
+  describe "a reply that the handler makes" $
+    it "sends the status and headers that the handler chooses" $ do
+      let reply () = return (Streamed status200 [(hContentType, "text/plain")] (rawPieces 1 [return "plain"]))
+      case application (defaultSettings toyInfo toyErrors) [serveReply bestItem reply] of
+        Left ps -> expectationFailure (T.unpack (T.unlines ps))
+        Right app -> Warp.testWithApplication (return app) $ \port -> do
+          r <- rawGet port "/item/best"
+          (lookup hContentType (H.responseHeaders r), H.responseBody r) `shouldBe` (Just "text/plain", "plain")
   describe "a Unix socket" $
     it "carries calls" $ do
       tmp <- getTemporaryDirectory

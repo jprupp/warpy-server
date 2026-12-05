@@ -20,7 +20,7 @@ import Control.Exception (throwIO)
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Control.Concurrent.MVar (MVar, newMVar, readMVar)
-import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -77,13 +77,19 @@ routes net st =
       AsHex -> return (Right ("0100" <> hex.render q.txid)),
     serve dbStats $ \() ->
       return (DbStats 1764900000 (Cache (Just 1073741824) Nothing) [Family "default" (Just 4096) [Just 1, Nothing]]),
-    serveSocket events $ \() ch ->
-      ch.receive >>= \case
-        Message (Subscribe ts) -> do
-          forM_ (zip [1 ..] ts) $ \(i, t) -> ch.send (Event t i)
-          ch.close 1000 "done"
-        Garbled _ -> ch.close 1008 "not a subscription"
-        Closed _ _ -> return ()
+    -- refused before the upgrade, with the API's error, while the toy is
+    -- unwell
+    serveSocket events $ \() -> do
+      ok <- readIORef st.healthy
+      if not ok
+        then throwIO Busy
+        else return $ \ch ->
+          ch.receive >>= \case
+            Message (Subscribe ts) -> do
+              forM_ (zip [1 ..] ts) $ \(i, t) -> ch.send (Event t i)
+              ch.close 1000 "done"
+            Garbled _ -> ch.close 1008 "not a subscription"
+            Closed _ _ -> return ()
   ]
   where
     tshow :: (Show a) => a -> Text

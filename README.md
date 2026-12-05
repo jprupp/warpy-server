@@ -151,21 +151,41 @@ error, a 400 as a rule. A path that no route has is answered with
 `notFound`. A path that has routes, none of them of the request's method,
 is answered with `methodNotAllowed`, with the status 405 and the header
 `Allow`, which lists the methods of the path. The setting
-`wrongMethod = NotFound404` answers `notFound` instead.
+`wrongMethod = NotFound404` answers `notFound` instead. The setting
+`fallback` answers everything that no route takes with one error of the
+API, as a server that is starting answers 503 on every path but the few
+that its routes take.
+
+A path whose capture does not parse (`/item/zzz` for a number) is no match,
+and so not found. The setting `badCapture = RefusedByRoute` gives it to the
+route of the path's shape instead, which refuses the segment as its
+parameter: the API's `param` gets `Invalid InPath`, and answers it as it
+likes. An unknown parameter reaches `param` as `Unknown`, with the names of
+the parameters that the route takes.
+
+A WebSocket handler can refuse before the connection is upgraded: its
+first step gets the parsed input and may throw an error of the API, which
+is answered with its status and body like any other.
 
 ## What it does
 
 - **A router** over a trie: a fixed segment before a capture; a capture that
-  does not parse is no match; a trailing slash is ignored; `HEAD` is answered
-  as `GET`; a wrong method gets 405 with `Allow`.
+  does not parse is no match, or a parameter of its route; a trailing slash
+  is ignored; `HEAD` is answered as `GET`; a wrong method gets 405 with
+  `Allow`; a fallback, if the application wants one, for the rest.
+- **Forms** of parameters in a body when its content type says so, in the
+  methods whose body HTTP gives a meaning (`readsForm`; `formsInAnyMethod`
+  for an API that read the forms of `GET`s).
 - **Handlers in `IO`**, `serve` for those that need nothing more than their
   input, and `serveWith` for those that take the context that the
   application's `around` makes for each request.
 - **Application hooks**: metadata of the application on each route
   (`withMeta`), and `around`, which runs after routing and before parsing
-  for every request, in plain `IO`.
+  for every request, in plain `IO`, and may see the status and size of
+  what is answered (`observing`).
 - **Long lists sent in pieces** as they are read, in constant memory
-  (`servePieces`).
+  (`servePieces`), which an action may end early (`arrayPiecesUntil`); and
+  answers whose status and headers the handler chooses (`serveReply`).
 - **WebSocket endpoints** with typed messages each way, on the same router.
 - **The documentation site**: the OpenAPI file as JSON and YAML, and a page
   of Swagger UI 5.36.0, embedded in the library, at paths that the

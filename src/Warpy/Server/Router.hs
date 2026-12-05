@@ -16,9 +16,12 @@
 --   and not to @\/block\/{hash}@, as haskoin-store answers it.
 -- * Captures at the same place are tried in the order their routes were
 --   given; captures of the same name and codec share a node.
--- * A capture whose codec refuses the segment is no match: the router goes
---   on to the next candidate, and if none takes the path, the path is not
---   found. @\/block\/zzz@ is a 404 like any unknown path, as in the store.
+-- * A capture whose codec refuses the segment is no match ('lookupPath'):
+--   the router goes on to the next candidate, and if none takes the path,
+--   the path is not found. @\/block\/zzz@ is a 404 like any unknown path,
+--   as in the store. 'lookupShape' gives the routes whose path has the
+--   shape of the request whatever its captures hold, for a server that
+--   refuses such a segment as a parameter of its route instead.
 -- * Empty segments are dropped, so a trailing slash and a doubled one are
 --   the same path as without them, as in the store.
 --
@@ -35,6 +38,7 @@ module Warpy.Server.Router
     insert,
     Match (..),
     lookupPath,
+    lookupShape,
   )
 where
 
@@ -88,9 +92,19 @@ data Match a = Match
 -- captures at each place. The list is lazy: a router that takes the first
 -- match that fits walks no further.
 lookupPath :: [Text] -> Trie a -> [Match a]
-lookupPath segments = go (filter (/= "") segments) []
+lookupPath = lookupWith (\v s -> v.accepts s)
+
+-- | The routes whose path has the shape of a path, each capture taking any
+-- segment, in the order of 'lookupPath': the route of @\/block\/zzz@ is
+-- that of @\/block\/{hash}@, though @zzz@ is no hash.
+lookupShape :: [Text] -> Trie a -> [Match a]
+lookupShape = lookupWith (\_ _ -> True)
+
+-- | The routes of a path, with the test of a segment by a capture.
+lookupWith :: (Slot a -> Text -> Bool) -> [Text] -> Trie a -> [Match a]
+lookupWith takes segments = go (filter (/= "") segments) []
   where
     go [] caps t = [Match x (reverse caps) | x <- t.here]
     go (s : rest) caps t =
       maybe [] (go rest caps) (Map.lookup s t.fixed)
-        <> concat [go rest ((v.name, s) : caps) v.next | v <- t.variables, v.accepts s]
+        <> concat [go rest ((v.name, s) : caps) v.next | v <- t.variables, takes v s]
