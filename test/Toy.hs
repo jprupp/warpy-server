@@ -100,6 +100,7 @@ import Network.HTTP.Types
 import Numeric.Natural (Natural)
 import Test.QuickCheck
 import Warpy
+import Warpy.Pattern qualified as P
 
 -- | The number of an item.
 newtype ItemId = ItemId Word32
@@ -439,21 +440,22 @@ newtype Address = Address Text
   deriving stock (Eq, Ord, Show)
 
 -- | The codec of the addresses of a network: those of the main network
--- start with @m@, of the test network with @t@.
+-- start with @m@, of the test network with @t@. An address of the other
+-- network has no text on this one: the client refuses to write it, as
+-- haskoin-store's client refuses an address that its network cannot write.
 address :: Net -> Codec Address
 address net =
   withCodecExamples [Address (prefix <> "abc")] $
     Codec
       { name = "Address",
-        schema = string,
-        parse = \t ->
-          if prefix `T.isPrefixOf` t && T.length t > 1 && T.all (`elem` ['a' .. 'z']) t
-            then Right (Address t)
-            else Left "not an address of this network",
+        schema = matching (P.literal prefix <> P.oneOrMore (P.charIn [('a', 'z')])) string,
+        parse = \t -> if valid t then Right (Address t) else Left "not an address of this network",
         render = \(Address t) -> t,
+        refuse = \(Address t) -> if valid t then Nothing else Just "not an address of this network",
         examples = []
       }
   where
+    valid t = prefix `T.isPrefixOf` t && T.length t > 1 && T.all (`elem` ['a' .. 'z']) (T.drop 1 t)
     prefix = case net of
       Main -> "m"
       Test -> "t"
