@@ -1,6 +1,7 @@
 # What sets warpy-server apart for haskell-dev, the development loop of
 # https://github.com/jprupp/tools: `haskell-dev build`, `test` and `docs`.
 
-# The tests take about a second, the list of 100,000 items included: the
-# processes would cost more to start than they save.
+# The tests take about three seconds, the list of 100,000 items and four
+# streams of 64 MB compressed included: the processes would cost more to
+# start than they save.
 test-jobs = 2

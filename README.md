@@ -193,6 +193,84 @@ is answered with its status and body like any other.
   hand-written site at the addresses its readers know.
 - **Cross-origin requests**: a preflight answer and the header that lets any
   origin read the answers (`Warpy.Cors`).
+- **Compression** with zstd or gzip, as the client asks, of every answer
+  as it is sent, streams included (`Warpy.Compression`).
+
+## Compression
+
+JSON shrinks two to five times when compressed. gzip, which every client
+reads, is slow: on a long answer it can cost more time than the bytes it
+saves take to send. zstd makes most answers smaller than gzip does, with
+less than half of its CPU time, and curl (`--compressed`), Chrome and
+Firefox ask for it. `Warpy.Compression` is a WAI middleware that gives
+zstd to a client that reads it, gzip to one that reads only that, and the
+answer as it is to the others:
+
+```haskell
+{-# LANGUAGE OverloadedStrings #-}
+
+import Data.Text qualified as T
+import Network.Wai qualified as Wai
+import Network.Wai.Handler.Warp qualified as Warp
+import Warpy.Compression
+
+-- | Serve an application with its answers compressed, but the stream of
+-- events, whose clients read plain lines.
+serveCompressed :: Wai.Application -> IO ()
+serveCompressed app =
+  case compressing defaultCompression {exempt = \req -> Wai.pathInfo req == ["events"]} of
+    Left problem -> fail (T.unpack problem)
+    Right compress -> Warp.run 8080 (compress app)
+```
+
+- **The choice** follows the client's `Accept-Encoding`, by RFC 9110: a
+  coding weighted `q=0` is refused, `*` stands for the codings that the
+  list does not name, the higher weight wins, and zstd wins a tie, whatever
+  the order of the list. A request without the header gets the answer as
+  it is.
+- **What is left alone**: a `HEAD`, a request that the application exempts,
+  a file or raw answer, a status without a whole body (1xx, 204, 206, 304),
+  an answer encoded already, of a type that does not compress (anything but
+  text, JSON, JavaScript, XML, YAML and SVG), or shorter than 860 bytes.
+- **Streams stay streams**: the body is compressed as it is written, in
+  constant memory (1.4 MB for zstd, 270 kB for gzip, for each answer being
+  sent), and a flush of the application flushes the compressor, so that a
+  list sent in pieces still reaches the client piece by piece.
+- **Headers**: `Content-Encoding` is set, `Content-Length` removed, a strong
+  `ETag` made weak, and `Accept-Encoding` added to `Vary` on every answer
+  whose form depends on it.
+- **Settings**: the level of each coding, and which requests to leave alone.
+
+Leave it out when a proxy in front of the server compresses, or when the
+answers are short or compressed already.
+
+The levels were chosen by measuring answers of
+[haskoin-store](https://github.com/haskoin/haskoin-store) on its public
+test network, and a block of 32 MB of Bitcoin Cash as hexadecimal in JSON,
+through the middleware on the release build (`stack bench --ba 'FILE ...'`,
+`bench/Compression.hs`). CPU time for one answer, on one core:
+
+| Answer | Bytes | gzip 1 | gzip 6 | zstd -1 | zstd 1 | zstd 2 | zstd 3 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| a transaction | 939 | 598, 32 µs | 598, 31 µs | 878, 6 µs | 606, 9 µs | 604, 11 µs | 603, 20 µs |
+| `/health` | 2,332 | 931, 32 µs | 900, 37 µs | 1,296, 8 µs | 995, 11 µs | 968, 14 µs | 941, 23 µs |
+| a block, its transaction ids | 7,161 | 3,861, 68 µs | 3,854, 82 µs | 7,170, 7 µs | 3,851, 14 µs | 3,851, 17 µs | 3,865, 45 µs |
+| 100 transactions of an address | 11,501 | 4,055, 70 µs | 4,033, 90 µs | 7,017, 18 µs | 3,758, 25 µs | 3,784, 28 µs | 3,866, 51 µs |
+| 100 unspent outputs | 25,701 | 4,877, 79 µs | 4,829, 131 µs | 7,971, 24 µs | 4,391, 30 µs | 4,413, 33 µs | 4,511, 58 µs |
+| 117 blocks, without transactions | 69,448 | 23,010, 0.46 ms | 21,755, 0.75 ms | 35,623, 0.13 ms | 19,858, 0.18 ms | 20,056, 0.17 ms | 20,820, 0.23 ms |
+| a raw block of 96 kB | 192,617 | 75,455, 1.7 ms | 73,975, 2.4 ms | 132,827, 0.18 ms | 68,621, 0.30 ms | 68,729, 0.44 ms | 70,697, 0.76 ms |
+| the transactions of that block | 283,705 | 93,991, 2.0 ms | 89,931, 2.9 ms | 152,722, 0.25 ms | 83,499, 0.39 ms | 83,535, 0.56 ms | 86,456, 0.93 ms |
+| a raw block of 32 MB | 63,995,261 | 21.8 MB, 458 ms | 21.1 MB, 777 ms | 35.8 MB, 94 ms | 18.6 MB, 124 ms | 18.8 MB, 159 ms | 20.2 MB, 305 ms |
+
+Each cell is the bytes sent and the CPU time. gzip 1 is what wai-extra's
+gzip middleware sends, byte for byte, in the same time. zstd at level 1 is
+the default: from 3 kB up it is smaller than gzip at any level, and it
+takes 2.5 to 5.5 times less CPU time than gzip 1. Levels 2 and 3 take more
+time and make hexadecimal larger; the negative levels leave hexadecimal at
+half its size. gzip stays at level 1, which clients that read only gzip
+got before. Answers under 860 bytes (a balance: 144; the best block: 504)
+are sent as they are. Sent as a stream of 512 kB pieces, each flushed, the
+block of 32 MB came out 3 bytes longer with zstd, in the same time.
 
 ## Status
 

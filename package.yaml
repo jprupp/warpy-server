@@ -57,10 +57,15 @@ library:
     - file-embed >= 0.0.15
     - http-types >= 0.12.4
     - network >= 3.1
+    # zlib's gzip as a stream (Data.Streaming.Zlib), which warp uses too
+    - streaming-commons >= 0.2.2
     - wai >= 3.2.4
     - warp >= 3.4
     - wai-websockets >= 3.0.1
     - websockets >= 0.13
+    # zstd, compiled from the copy of the C library that the package
+    # carries (its flag standalone, on by default): nothing to install
+    - zstd >= 0.1.3
 tests:
   spec:
     main: Spec.hs
@@ -82,6 +87,8 @@ tests:
       - network
       - process
       - QuickCheck >= 2.14
+      # the decoders that read what the compression made, piece by piece
+      - streaming-commons
       - wai
       - warp >= 3.4
       # a server of TLS for the tests of the client over TLS, with the
@@ -89,3 +96,17 @@ tests:
       - warp-tls >= 3.4
       - websockets
       - yaml >= 0.11
+      - zstd
+benchmarks:
+  # The cost of each coding and level of Warpy.Compression on files of
+  # JSON: stack bench --ba 'FILE ...' (README, Compression)
+  compression:
+    main: Compression.hs
+    source-dirs: bench
+    ghc-options: -rtsopts
+    dependencies:
+      - warpy-server
+      - http-types
+      - wai
+      # its gzip middleware, as the store used it, for comparison
+      - wai-extra

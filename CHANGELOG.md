@@ -24,6 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   Swagger UI 5.36.0, vendored and embedded, at paths that the application
   chooses (`DocsPaths`).
 - Cross-origin middlewares (`Warpy.Cors`).
+- Compression of answers with zstd or gzip (`Warpy.Compression`): a WAI
+  middleware that reads `Accept-Encoding` by RFC 9110 (weights, `q=0` as
+  a refusal, `*`, `identity`), prefers zstd on a tie, compresses builders
+  and streams as they are sent, in constant memory, with a flush of the
+  application flushing the compressor, and leaves alone what must not or
+  need not be compressed (`HEAD`, files, raw answers, 1xx, 204, 206, 304,
+  answers encoded already, types that do not compress, answers under 860
+  bytes); it adds `Accept-Encoding` to `Vary`. Its settings are the two
+  levels, zstd 1 and gzip 1 by default, chosen by measuring answers of
+  haskoin-store (`bench/Compression.hs`, the table in the README), and the
+  requests to leave alone. zstd is built from the C sources that the
+  package zstd carries: nothing to install.
 - An error is answered with the headers that the API documents for it
   (warpy's `ErrorHeader`, through `errorAnswer`), so that what is sent is
   what the documentation shows.
