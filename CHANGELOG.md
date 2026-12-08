@@ -52,7 +52,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A property of the tests runs 10 cases, set once in `test/SpecHook.hs`,
   and the edges of a compressed stream that random pieces meet by chance
   only are examples. The measure of memory is shown to see what is kept
-  once, with zstd: it is the same for both codings.
+  once, with zstd: it is the same for both codings. A test over a socket
+  stays only for what the tests without one do not check.
 - A body is a form of parameters when its content type says so
   (`application/x-www-form-urlencoded`, with parameters or not), in any
   route, and not in a `GET`, `HEAD` or `DELETE`, whose body HTTP gives no

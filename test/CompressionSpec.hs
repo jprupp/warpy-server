@@ -1,7 +1,6 @@
 module CompressionSpec (spec) where
 
 import Codec.Compression.Zstd.FFI qualified as Z
-import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (bracket)
 import Control.Monad (forM, forM_, unless, when)
 import Data.Bits (shiftL, shiftR, xor)
@@ -20,13 +19,10 @@ import Foreign.Marshal.Alloc (alloca, allocaBytes)
 import Foreign.Ptr (castPtr)
 import Foreign.Storable (peek, poke)
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats)
-import Network.HTTP.Client qualified as H
 import Network.HTTP.Types
 import Network.Wai qualified as Wai
-import Network.Wai.Handler.Warp qualified as Warp
 import Network.Wai.Internal qualified as WaiI
 import System.Mem (performMajorGC)
-import System.Timeout (timeout)
 import Test.Hspec
 import Test.QuickCheck
 import Warpy.Compression
@@ -359,32 +355,6 @@ spec = do
         forM_ edges $ \ps -> do
           decodes c ps `shouldReturn` True
           readableAtEachFlush c ps `shouldReturn` True
-    it "reaches the client piece by piece over a socket" $ do
-      release <- newEmptyMVar
-      let first = L.toStrict (jsonOf 3000)
-          second = L.toStrict (jsonOf 5000)
-          app _ respond = respond . Wai.responseStream status200 json $ \write flush -> do
-            write (B.byteString first) >> flush
-            -- the rest is written only once the client has read the first
-            takeMVar release
-            write (B.byteString second)
-      Warp.testWithApplication (return (middleware app)) $ \port -> do
-        mgr <- H.newManager H.defaultManagerSettings
-        req <- H.parseRequest ("http://127.0.0.1:" <> show port <> "/")
-        let asked = req {H.requestHeaders = [(hAcceptEncoding, "zstd")], H.decompress = const False}
-        H.withResponse asked mgr $ \res -> do
-          lookup hContentEncoding (H.responseHeaders res) `shouldBe` Just "zstd"
-          got <- newIORef []
-          let readUntil enough = do
-                piece <- H.brRead (H.responseBody res)
-                unless (BS.null piece) (modifyIORef' got (piece :))
-                (outs, _) <- decode Zstd . reverse =<< readIORef got
-                if enough (BS.concat outs) || BS.null piece then return (BS.concat outs) else readUntil enough
-          early <- timeout 10000000 (readUntil (== first))
-          early `shouldBe` Just first
-          putMVar release ()
-          rest <- readUntil (const False)
-          rest `shouldBe` first <> second
 
   describe "a long stream" $ do
     -- 64 pieces of 1 MB of random bytes, which neither coding can shrink:

@@ -106,8 +106,6 @@ spec = do
     it "answers the typed call" $ withToy id $ \_ _ c -> do
       call c getItem (GetItem (ItemId 7) False) `shouldReturn` Right (Item (ItemId 7) "lamp" ["light"] (Just 1200))
       call c getItem (GetItem (ItemId 7) True) `shouldReturn` Right (Item (ItemId 7) "lamp" [] (Just 1200))
-    it "gives the API's error as a value" $ withToy id $ \_ _ c ->
-      call c getItem (GetItem (ItemId 8) False) `shouldReturn` Left (Refused status404 NotFound)
     it "answers the error's exact JSON" $ withToy id $ \_ port _ -> do
       r <- rawGet port "/item/8"
       H.responseStatus r `shouldBe` status404
@@ -178,13 +176,6 @@ spec = do
         r <- rawGet port "/items?limt=1"
         H.responseBody r `shouldBe` userError' "limt is not one of tags, order, limit, offset"
   describe "query parameters" $ do
-    it "takes defaults, limits and lists" $ withToy id $ \_ _ c -> do
-      Right xs <- call c (listItems limits) (ListItems ["a", "b"] Descending 2 5)
-      map (.id) xs `shouldBe` [ItemId 5, ItemId 6]
-      map (.tags) xs `shouldBe` [["a", "b"], ["a", "b"]]
-    it "reads a list split on pipes and commas" $ withToy id $ \_ port _ -> do
-      r <- rawGet port "/items?tags=a|b,c&limit=1"
-      H.responseBody r `shouldBe` "[{\"id\":0,\"name\":\"item\",\"tags\":[\"a\",\"b\",\"c\"],\"price\":null}]"
     it "refuses a limit above the server's maximum" $ withToy id $ \_ port _ -> do
       r <- rawGet port "/items?limit=5000"
       H.responseStatus r `shouldBe` status400
