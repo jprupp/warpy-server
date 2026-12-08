@@ -328,21 +328,37 @@ spec = do
       lookup hETag weak.headers `shouldBe` Just "W/\"abc\""
 
   describe "a stream" $ do
-    forM_ [Zstd, Gzip] $ \c -> do
-      it ("decodes to what the application wrote, however cut and flushed (" <> show c <> ")") $
-        property $ forAll arbitraryPieces $ \ps -> ioProperty $ do
+    let decodes c ps = do
           g <- run middleware (streamed json ps) (accepting [if c == Zstd then "zstd" else "gzip"])
           let input = BS.concat (map fst ps)
           (outs, ended) <- decode c [b | Wrote b <- g.events]
           return (codingOf g == Just c && ended && BS.concat outs == input)
-      it ("lets the client read at each flush all that was written before (" <> show c <> ")") $
-        property $ forAll arbitraryPieces $ \ps -> ioProperty $ do
+        readableAtEachFlush c ps = do
           g <- run middleware (streamed json ps) (accepting [if c == Zstd then "zstd" else "gzip"])
           -- what the application had written at each of its flushes, and
           -- what the client could read at each flush that reached it
           let written = [BS.concat (map fst (take (i + 1) ps)) | (i, (_, True)) <- zip [0 :: Int ..] ps]
           readable <- readableAtFlushes c g.events
           return (readable == written)
+        big = L.toStrict (jsonOf 200000)
+        -- the edges that random pieces meet by chance only
+        edges =
+          [ [],
+            [("", True)],
+            [("", False), ("{}", False)],
+            [("{}", True), ("", True), ("[]", True)],
+            [("{\"a\":1}", False), ("{\"b\":2}", False)],
+            [(big, True), ("", False), (big, False)]
+          ]
+    forM_ [Zstd, Gzip] $ \c -> do
+      it ("decodes to what the application wrote, however cut and flushed (" <> show c <> ")") $
+        property $ forAll arbitraryPieces $ \ps -> ioProperty (decodes c ps)
+      it ("lets the client read at each flush all that was written before (" <> show c <> ")") $
+        property $ forAll arbitraryPieces $ \ps -> ioProperty (readableAtEachFlush c ps)
+      it ("does both with no piece, empty pieces, flushes in a row or none, and large pieces (" <> show c <> ")") $
+        forM_ edges $ \ps -> do
+          decodes c ps `shouldReturn` True
+          readableAtEachFlush c ps `shouldReturn` True
     it "reaches the client piece by piece over a socket" $ do
       release <- newEmptyMVar
       let first = L.toStrict (jsonOf 3000)
@@ -400,11 +416,13 @@ spec = do
           n <- sum . map BS.length <$> readIORef held
           when keep (n `shouldSatisfy` (> 60000000))
           readIORef most
-    forM_ [Zstd, Gzip] $ \c -> do
+    forM_ [Zstd, Gzip] $ \c ->
       it ("is compressed in constant memory (" <> show c <> ")") $
         grows False c >>= (`shouldSatisfy` (< 8000000))
-      it ("would hold tens of megabytes if kept, which shows that the measure sees them (" <> show c <> ")") $
-        grows True c >>= (`shouldSatisfy` (> 32000000))
+    -- the measure is the same for both codings: one of them shows that it
+    -- sees what is kept
+    it "would hold tens of megabytes if kept, which shows that the measure sees them" $
+      grows True Zstd >>= (`shouldSatisfy` (> 32000000))
   where
     liveBytes = (.gc.gcdetails_live_bytes) <$> getRTSStats
 

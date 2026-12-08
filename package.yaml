@@ -82,6 +82,8 @@ tests:
       - containers
       - directory
       - hspec >= 2.11
+      # modifyConfig, with which test/SpecHook.hs sets the cases of a property
+      - hspec-core >= 2.11
       - http-client
       - http-types
       - network

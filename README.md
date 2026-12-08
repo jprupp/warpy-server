@@ -292,7 +292,10 @@ stack test
 ```
 
 The tests run a toy API in the shapes of haskoin-store's over a real socket:
-the same toy API that warpy's tests call with its client.
+the same toy API that warpy's tests call with its client. A property runs 10
+cases (`test/SpecHook.hs`), and the edges of a compressed stream (no piece,
+empty pieces, flushes in a row or none, large pieces) are examples of their
+own: `stack test --test-arguments=--qc-max-success=1000` searches longer.
 
 ## Licence
 

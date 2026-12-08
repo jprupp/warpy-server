@@ -91,6 +91,7 @@ test-suite spec
       CompressionSpec
       RouterSpec
       ServerSpec
+      SpecHook
       Toy
       ToyServer
       Paths_warpy_server
@@ -113,6 +114,7 @@ test-suite spec
     , containers
     , directory
     , hspec >=2.11
+    , hspec-core >=2.11
     , http-client
     , http-types
     , network

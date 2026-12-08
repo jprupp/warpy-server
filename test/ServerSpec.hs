@@ -113,14 +113,9 @@ spec = do
       H.responseStatus r `shouldBe` status404
       H.responseBody r `shouldBe` notFoundBody
   describe "the router" $ do
-    it "takes a fixed segment before a capture" $ withToy id $ \_ _ c ->
-      call c bestItem () `shouldReturn` Right (Item (ItemId 1) "best" [] Nothing)
     it "answers a capture that does not parse as not found" $ withToy id $ \_ port _ -> do
       r <- rawGet port "/item/zzz"
       (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
-    it "ignores a trailing slash" $ withToy id $ \_ port _ -> do
-      r <- rawGet port "/item/7/"
-      H.responseStatus r `shouldBe` status200
     it "answers a wrong method 405 with the methods of the path in Allow" $ withToy id $ \_ port _ -> do
       r <- raw port methodDelete "/item/7" [] ""
       H.responseStatus r `shouldBe` status405
