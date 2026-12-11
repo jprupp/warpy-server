@@ -291,6 +291,16 @@ stack build
 stack test
 ```
 
+**With Nix.** `haskell-dev test --nix` and `haskell-dev docs --nix`
+([jprupp/tools](https://github.com/jprupp/tools)) build the outputs
+`dev-tests` (`release-tests` with `--release`) and `docs` of `flake.nix`
+with `nix build`, then run the tests from the checkout and check the
+pages. The flake takes GHC and the libraries from the
+nixpkgs of haskoin-store's flake. Nix builds only the files that git
+knows: `git add -N` a new module first. The project's binary cache,
+which `flake.nix` names, serves only a machine that trusts it
+(haskoin-store's `docs/nix.md`, "The binary cache for development").
+
 The tests run a toy API in the shapes of haskoin-store's over a real socket:
 the same toy API that warpy's tests call with its client. A property runs 10
 cases (`test/SpecHook.hs`), and the edges of a compressed stream (no piece,
