@@ -605,9 +605,12 @@ application s routes
       first <- tryHandler pull
       case first of
         Left ex -> stop >> failed ex respond
+        -- stopped whatever happens: also when the body never runs, as when
+        -- an HTTP/2 client resets the stream before it, the read ahead of
+        -- the pieces after the first must not outlive the answer
         Right firstPiece ->
-          respond . Wai.responseStream st hs $ \write flush ->
-            flip Ex.finally stop $ do
+          flip Ex.finally stop . respond . Wai.responseStream st hs $ \write flush ->
+            do
               write before
               flush
               -- wrote: whether a piece is written, and a separator is

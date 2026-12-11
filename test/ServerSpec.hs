@@ -471,6 +471,25 @@ spec = do
         r <- rawGet port "/numbers?count=1"
         (H.responseStatus r, H.responseBody r)
           `shouldBe` (status200, "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]")
+    it "start no read ahead before the body of the answer runs" $ do
+      -- so that nothing outlives an answer whose body never runs, as when
+      -- an HTTP/2 client resets the stream before it: only the first piece
+      -- is read before the status
+      started <- newIORef (0 :: Int)
+      let later = modifyIORef' started (+ 1) >> return [Number 2 4]
+          pieces = readingAhead 2 (stream [return [Number 1 1], later, later])
+      case application (defaultSettings toyInfo toyErrors) [serve numbers (\_ -> return pieces)] of
+        Left ps -> expectationFailure (T.unpack (T.unlines ps))
+        Right app -> do
+          let req =
+                Wai.defaultRequest
+                  { Wai.pathInfo = ["numbers"],
+                    Wai.rawPathInfo = "/numbers",
+                    Wai.queryString = [("count", Just "1")],
+                    Wai.rawQueryString = "?count=1"
+                  }
+          app req (\_ -> throwIO (userError "reset")) `shouldThrow` anyIOException
+          readIORef started `shouldReturn` 0
     it "end a stream of lines, which the client reads to its end" $ do
       let ending = readingAhead 1 (streamUntil [return (Just [Number 3 9]), return Nothing])
       served [serve ticks (\() -> return ending)] $ \port -> do
