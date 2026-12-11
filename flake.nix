@@ -13,9 +13,10 @@
   inputs = {
     # the nixpkgs of haskoin-store's flake, so that both share their builds
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    # the commit that stack.yaml pins
+    # the commit that stack.yaml pins; branch block-streaming, from the
+    # local repository until it is pushed: then github:jprupp/warpy/<commit>
     warpy = {
-      url = "github:jprupp/warpy/ab324f8c24c709c10fca48224f66a9689355ec5c";
+      url = "git+file:///home/jprupp/Source/warpy?ref=block-streaming&rev=a48276c34a756c407033685fddf6e9e5395f4b8f";
       flake = false;
     };
   };

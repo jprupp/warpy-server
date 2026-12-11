@@ -1,4 +1,8 @@
 {-# LANGUAGE NumericUnderscores #-}
+-- No full laziness: with optimisation, GHC would float the toy server's
+-- long lists out to constants of the module, which stay live once read
+-- and count against the bound of the tests after them.
+{-# OPTIONS_GHC -fno-full-laziness #-}
 
 -- | Streams of each form served by 'serve', 50 MB of them through a client
 -- whose bound on an answer is 4 KiB: each is read whole, in the memory of a
@@ -66,9 +70,14 @@ withBounded act = case application (defaultSettings toyInfo toyErrors) routes of
       ]
 
 -- | Read a stream with 'withCall': how many items and bytes came, and the
--- most memory live at a major collection every 5 MB, server included.
+-- most memory live at a major collection every 5 MB above what was live
+-- before, server included.
 measured :: Client ToyError -> Endpoint () (Stream a) -> (a -> Int) -> IO (Either (Failure ToyError) (Int, Int, Int))
 measured c e size = withCall c e () $ \next -> do
+  -- what was live before the read (the rest of the process, earlier
+  -- tests included) is not the read's
+  performMajorGC
+  base <- fromIntegral . (.gc.gcdetails_live_bytes) <$> getRTSStats
   peak <- newIORef 0
   let loop !n !b !mark =
         next >>= \case
@@ -78,7 +87,7 @@ measured c e size = withCall c e () $ \next -> do
             when (b' >= mark) $ do
               performMajorGC
               live <- fromIntegral . (.gc.gcdetails_live_bytes) <$> getRTSStats
-              modifyIORef' peak (max live)
+              modifyIORef' peak (max (live - base))
             loop (n + 1) b' (if b' >= mark then mark + 5_000_000 else mark)
   (n, b) <- loop (0 :: Int) 0 5_000_000
   (,,) n b <$> readIORef peak

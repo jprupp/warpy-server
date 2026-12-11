@@ -25,18 +25,19 @@
     "warpy": {
       "flake": false,
       "locked": {
-        "lastModified": 1796681598,
-        "narHash": "sha256-4kGiqJ7VyNwOlvi3u5GTIO5GnAvQCGljiQI1BBNdCC8=",
-        "owner": "jprupp",
-        "repo": "warpy",
-        "rev": "ab324f8c24c709c10fca48224f66a9689355ec5c",
-        "type": "github"
+        "lastModified": 1797006164,
+        "narHash": "sha256-cobavcHUUQgzzLB540mhrSjlujR6akjOtivdhj/aHHE=",
+        "ref": "block-streaming",
+        "rev": "a48276c34a756c407033685fddf6e9e5395f4b8f",
+        "revCount": 47,
+        "type": "git",
+        "url": "file:///home/jprupp/Source/warpy"
       },
       "original": {
-        "owner": "jprupp",
-        "repo": "warpy",
-        "rev": "ab324f8c24c709c10fca48224f66a9689355ec5c",
-        "type": "github"
+        "ref": "block-streaming",
+        "rev": "a48276c34a756c407033685fddf6e9e5395f4b8f",
+        "type": "git",
+        "url": "file:///home/jprupp/Source/warpy"
       }
     }
   },
