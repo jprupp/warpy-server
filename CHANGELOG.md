@@ -16,8 +16,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   segments, handlers in `IO` (`serve`, and `serveWith` for a handler that
   takes the context of `around`), application metadata on routes and a
   wrapper around every request (`around`), streams sent in pieces read and
-  encoded ahead (`serve` of an endpoint whose response is warpy's `Stream`),
-  and WebSocket endpoints on the same router.
+  encoded ahead (`serve` of an endpoint whose response is warpy's `Stream`,
+  streams inside objects included, set up before the status through the
+  payload `Prepared`), and WebSocket endpoints on the same router.
 - A wrong method answered 405 with the methods of the path in `Allow`, or
   404 for an API that must keep it (`wrongMethod`).
 - The documentation site: the OpenAPI file as JSON and YAML and a page of

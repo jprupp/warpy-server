@@ -489,9 +489,35 @@ spec = do
       served [serve endpoint' one] $ \port -> do
         r <- rawGet port "/one"
         H.responseBody r `shouldBe` "[\"same\"]"
+    it "of objects, each with a list inside, as one value" $ do
+      let word = Json "Word" string (E.text . T.pack) (const (fail "not read")) []
+          heightOf = Json "Height" string (\h -> E.pairs ("height" A..= (h :: Int))) (const (fail "not read")) []
+          form = InField "blocks" (ArrayOfParts (Headed heightOf "words" (ArrayOf word)))
+          endpoint' = get "Nested" (segment "nested") (jsonStream (list word) form)
+          pages () =
+            return . stream $
+              [return [Opens 1, Inside "a"], return [], return [Inside "b", Opens 2], return [Opens 3, Inside "c"]]
+      served [serve endpoint' pages] $ \port -> do
+        r <- rawGet port "/nested"
+        H.responseBody r
+          `shouldBe` ( "{\"blocks\":[{\"height\":1,\"words\":[\"a\",\"b\"]},"
+                         <> "{\"height\":2,\"words\":[]},{\"height\":3,\"words\":[\"c\"]}]}"
+                     )
+    it "not of its form, from the first page, as an error" $ do
+      let word = Json "Word" string (E.text . T.pack) (const (fail "not read")) []
+          heightOf = Json "Height" string (\h -> E.pairs ("height" A..= (h :: Int))) (const (fail "not read")) []
+          endpoint' = get "Nested" (segment "nested") (jsonStream (list word) (Headed heightOf "words" (ArrayOf word)))
+      served [serve endpoint' (\() -> return (stream [return [Inside "a"]]))] $ \port -> do
+        r <- rawGet port "/nested"
+        statusCode (H.responseStatus r) `shouldBe` 500
   describe "a reply that the handler makes" $ do
     let inParts = Pieces mempty mempty mempty 1 [return (Just "pla"), return (Just "in")]
-    forM_ [("bytes", Bytes "plain"), ("pieces", InPieces inParts)] $
+        kinds =
+          [ ("bytes", Bytes "plain"),
+            ("pieces", InPieces inParts),
+            ("pieces set up first", Prepared (return (InPieces inParts)))
+          ]
+    forM_ kinds $
       \(kind, payload) -> it ("sends the status and headers that the handler chooses, with " <> kind) $ do
         let reply () = return (Outgoing status200 [(hContentType, "text/plain")] payload)
         case application (defaultSettings toyInfo toyErrors) [serveReply bestItem reply] of

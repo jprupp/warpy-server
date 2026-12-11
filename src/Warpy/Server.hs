@@ -589,6 +589,8 @@ application s routes
         -- matched by its constructor, so that nothing holds the t'Outgoing'
         -- and with it the head of the list of actions
         Right (Outgoing st hs (InPieces pieces)) -> sendPieces st hs pieces respond
+        -- set up before the status, so that its failure is answered as one
+        Right (Outgoing st hs (Prepared set)) -> reply (Outgoing st hs <$> set) respond
     sendPieces st hs pieces respond = do
       -- only the separators are kept from here on: the record holds the
       -- head of the list of actions, and with it every piece already
