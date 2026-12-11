@@ -232,7 +232,7 @@ listItems lim =
     . errorsAt [status400]
     . documentError toyErrors "Too busy to list items now." Busy
     . tagged ["Items"]
-    $ get "Items, a page at a time" request (jsonList itemJson)
+    $ get "Items, a page at a time" request (jsonListStrict itemJson)
   where
     request =
       ListItems
@@ -260,10 +260,9 @@ postNote =
     . exampleAnswers [(True, "0102ff")]
     . errorsAt [status400, status413]
     . tagged ["Notes"]
-    $
-    post "Keep a note" (segment "notes" *> body (textBody "text/plain" 1000 (spaced hex)) Prelude.id) $
-      statuses [(status202, "Kept"), (status200, "Known already")] pick $
-        json noteJson
+    $ post "Keep a note" (segment "notes" *> body (textBody "text/plain" 1000 (spaced hex)) Prelude.id)
+    $ statuses [(status202, "Kept"), (status200, "Known already")] pick
+    $ json noteJson
   where
     pick (new, _) = if new then status202 else status200
     noteJson =
@@ -293,16 +292,16 @@ numberJson =
     (A.withObject "Number" (\o -> Number <$> o .: "n" <*> o .: "square"))
 
 -- | @GET \/numbers?count=100000@: a long list, sent in pieces.
-numbers :: Endpoint Natural [Number]
+numbers :: Endpoint Natural (Stream Number)
 numbers =
   tagged ["Numbers"] $
     get "Numbers and their squares" (segment "numbers" *> required "count" natural Prelude.id) (jsonList numberJson)
 
 -- | @\/ticks@: numbers, one JSON value a line, as haskoin-store's
 -- @\/events@ streams what happens, for as long as the client reads.
-ticks :: Endpoint () [Number]
+ticks :: Endpoint () (Stream Number)
 ticks =
-  tagged ["Numbers"] . exampleAnswers [[Number 1 1, Number 2 4]] $
+  tagged ["Numbers"] . exampleAnswers [streamOf [Number 1 1, Number 2 4]] $
     get "Numbers as they come" (segment "ticks") (jsonLines numberJson)
 
 -- | The errors of the toy API, in the JSON of haskoin-store's.
@@ -430,11 +429,10 @@ health :: Endpoint () Health
 health =
   exampleAnswers [Health True (Just 100) [], Health False (Just 100) ["the toy is unwell"]]
     . tagged ["Health"]
-    $
-    get "The health of the server" (segment "health") $
-      withHeaders [("Retry-After", "Seconds before asking again, when unhealthy")] retry $
-        statuses [(status200, "Healthy"), (status503, "Unhealthy")] (\h -> if h.ok then status200 else status503) $
-          json healthJson
+    $ get "The health of the server" (segment "health")
+    $ withHeaders [("Retry-After", "Seconds before asking again, when unhealthy")] retry
+    $ statuses [(status200, "Healthy"), (status503, "Unhealthy")] (\h -> if h.ok then status200 else status503)
+    $ json healthJson
   where
     retry h = [("Retry-After", "5") | not h.ok]
 

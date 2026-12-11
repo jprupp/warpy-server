@@ -6,9 +6,10 @@ packages:
 extra-deps:
   # warpy, released with warpy-server under the same version, by a commit
   # of its repository until both are on Hackage: the release must replace
-  # this with `warpy-0.1.0`.
-  - git: https://github.com/jprupp/warpy.git
-    commit: ab324f8c24c709c10fca48224f66a9689355ec5c
+  # this with `warpy-0.1.0`. The branch block-streaming, until it is
+  # pushed: then https://github.com/jprupp/warpy.git, the same commit.
+  - git: /home/jprupp/Source/warpy
+    commit: f5fab67ffdab30224a454ea61f3dbf31a91fcc83
 # For `stack --nix`, which CI runs: the one C library of the system that
 # the dependencies need is zlib, which the package zlib finds with
 # pkg-config (its flag pkg-config is on by default); websockets,

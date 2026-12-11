@@ -183,9 +183,11 @@ is answered with its status and body like any other.
   (`withMeta`), and `around`, which runs after routing and before parsing
   for every request, in plain `IO`, and may see the status and size of
   what is answered (`observing`).
-- **Long lists sent in pieces** as they are read, in constant memory
-  (`servePieces`), which an action may end early (`arrayPiecesUntil`); and
-  answers whose status and headers the handler chooses (`serveReply`).
+- **Streams sent in pieces** as they are read, in constant memory: `serve`
+  sends so any endpoint whose response is warpy's `Stream` (a long list,
+  JSON lines, bytes, hex), which an action may end early (`streamUntil`);
+  and answers whose status, headers and body the handler chooses
+  (`serveReply`).
 - **WebSocket endpoints** with typed messages each way, on the same router.
 - **The documentation site**: the OpenAPI file as JSON and YAML, and a page
   of Swagger UI 5.36.0, embedded in the library, at paths that the

@@ -1,9 +1,9 @@
 module ServerSpec (spec) where
 
+import Control.Concurrent (myThreadId)
 import Control.Concurrent.Async (withAsync)
 import Control.Concurrent.MVar (putMVar, takeMVar)
 import Control.Exception (bracket, throwIO)
-import Control.Concurrent (myThreadId)
 import Control.Monad (forM_, when)
 import Data.Aeson qualified as A
 import Data.Aeson.Encoding qualified as E
@@ -17,7 +17,7 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Yaml qualified as Y
-import GHC.Stats (RTSStats (..), GCDetails (..), getRTSStats)
+import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats)
 import Network.HTTP.Client qualified as H
 import Network.HTTP.Types
 import Network.Socket qualified as S
@@ -223,13 +223,14 @@ spec = do
       r <- raw port methodPost "/notes" [] (L.replicate 2000 0x30)
       H.responseStatus r `shouldBe` status413
   describe "a health report" $
-    it "is answered 503 with its body and Retry-After when bad, and read as a report" $ withToy id $ \st port c -> do
-      call c health () `shouldReturn` Right (Health True (Just 100) [])
-      writeIORef st.healthy False
-      call c health () `shouldReturn` Right (Health False (Just 100) ["the toy is unwell"])
-      r <- rawGet port "/health"
-      H.responseStatus r `shouldBe` status503
-      lookup "Retry-After" (H.responseHeaders r) `shouldBe` Just "5"
+    it "is answered 503 with its body and Retry-After when bad, and read as a report" $
+      withToy id $ \st port c -> do
+        call c health () `shouldReturn` Right (Health True (Just 100) [])
+        writeIORef st.healthy False
+        call c health () `shouldReturn` Right (Health False (Just 100) ["the toy is unwell"])
+        r <- rawGet port "/health"
+        H.responseStatus r `shouldBe` status503
+        lookup "Retry-After" (H.responseHeaders r) `shouldBe` Just "5"
   describe "Blockchain.info's style" $ do
     it "takes addresses of the server's network, split on pipes" $ withToy id $ \_ port c -> do
       call c (balances Main) [Address "mab", Address "mc"]
@@ -258,12 +259,13 @@ spec = do
       call c rawTx (RawTx (BS.pack [0xab]) AsJson) `shouldReturn` Right (Left (TxJson "ab" 250))
       call c rawTx (RawTx (BS.pack [0xab]) AsHex) `shouldReturn` Right (Right "0100ab")
   describe "database statistics" $
-    it "writes null for what is not known" $ withToy id $ \_ port c -> do
-      r <- rawGet port "/dbstats"
-      H.responseBody r
-        `shouldBe` "{\"time\":1764900000,\"cache\":{\"capacity\":1073741824,\"usage\":null},\
-                   \\"families\":[{\"name\":\"default\",\"live_data\":4096,\"files_by_level\":[1,null]}]}"
-      fmap (.cache) <$> call c dbStats () `shouldReturn` Right (Cache (Just 1073741824) Nothing)
+    it "writes null for what is not known" $
+      withToy id $ \_ port c -> do
+        r <- rawGet port "/dbstats"
+        H.responseBody r
+          `shouldBe` "{\"time\":1764900000,\"cache\":{\"capacity\":1073741824,\"usage\":null},\
+                     \\"families\":[{\"name\":\"default\",\"live_data\":4096,\"files_by_level\":[1,null]}]}"
+        fmap (.cache) <$> call c dbStats () `shouldReturn` Right (Cache (Just 1073741824) Nothing)
   describe "a list of 100,000 items sent in pieces" $ do
     it "is read one item at a time, in constant memory" $ withToy id $ \_ _ c -> do
       performMajorGC
@@ -291,7 +293,7 @@ spec = do
     it "would hold megabytes if read whole, which shows that the measure sees them" $ withToy id $ \_ _ c -> do
       performMajorGC
       start <- liveBytes
-      Right xs <- call c numbers 100000
+      Right xs <- callStrict c numbers 100000
       performMajorGC
       held <- subtract start <$> liveBytes
       length xs `shouldBe` 100000
@@ -462,16 +464,16 @@ spec = do
           Right app -> Warp.testWithApplication (return app) act
     it "end where an action says so, the body whole, the actions after it not waited for" $ do
       let ending =
-            arrayPiecesUntil 4 numberJson $
+            streamUntil $
               [return (Just [Number 1 1]), return (Just [Number 2 4]), return Nothing]
                 <> repeat (throwIO ServerError)
-      served [servePieces numbers (\_ -> return ending)] $ \port -> do
+      served [serve numbers (\_ -> return ending)] $ \port -> do
         r <- rawGet port "/numbers?count=1"
         (H.responseStatus r, H.responseBody r)
           `shouldBe` (status200, "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]")
     it "end a stream of lines, which the client reads to its end" $ do
-      let ending = linePiecesUntil 1 numberJson [return (Just [Number 3 9]), return Nothing]
-      served [servePieces ticks (\() -> return ending)] $ \port -> do
+      let ending = readingAhead 1 (streamUntil [return (Just [Number 3 9]), return Nothing])
+      served [serve ticks (\() -> return ending)] $ \port -> do
         c <- clientWith defaultTransportSettings ("http://127.0.0.1:" <> T.pack (show port) <> "/")
         seen <- newIORef []
         callEach c ticks () (\x -> modifyIORef' seen (x :) >> return True) `shouldReturn` Right ()
@@ -479,22 +481,24 @@ spec = do
     it "read the first in the thread of the request: an answer of one piece starts no thread" $ do
       let one () = do
             asked <- myThreadId
-            return . rawPieces 4 . pure $ do
+            return . stream . pure $ do
               reading <- myThreadId
-              return (if reading == asked then "\"same\"" else "\"other\"")
+              return [if reading == asked then "same" else "other"]
           oneJson = Json "Word" string (E.text . T.pack) (const (fail "not read")) []
-          endpoint' = get "One" (segment "one") (json oneJson)
-      served [servePieces endpoint' one] $ \port -> do
+          endpoint' = get "One" (segment "one") (jsonList oneJson)
+      served [serve endpoint' one] $ \port -> do
         r <- rawGet port "/one"
-        H.responseBody r `shouldBe` "\"same\""
-  describe "a reply that the handler makes" $
-    it "sends the status and headers that the handler chooses" $ do
-      let reply () = return (Streamed status200 [(hContentType, "text/plain")] (rawPieces 1 [return "plain"]))
-      case application (defaultSettings toyInfo toyErrors) [serveReply bestItem reply] of
-        Left ps -> expectationFailure (T.unpack (T.unlines ps))
-        Right app -> Warp.testWithApplication (return app) $ \port -> do
-          r <- rawGet port "/item/best"
-          (lookup hContentType (H.responseHeaders r), H.responseBody r) `shouldBe` (Just "text/plain", "plain")
+        H.responseBody r `shouldBe` "[\"same\"]"
+  describe "a reply that the handler makes" $ do
+    let inParts = Pieces mempty mempty mempty 1 [return (Just "pla"), return (Just "in")]
+    forM_ [("bytes", Bytes "plain"), ("pieces", InPieces inParts)] $
+      \(kind, payload) -> it ("sends the status and headers that the handler chooses, with " <> kind) $ do
+        let reply () = return (Outgoing status200 [(hContentType, "text/plain")] payload)
+        case application (defaultSettings toyInfo toyErrors) [serveReply bestItem reply] of
+          Left ps -> expectationFailure (T.unpack (T.unlines ps))
+          Right app -> Warp.testWithApplication (return app) $ \port -> do
+            r <- rawGet port "/item/best"
+            (lookup hContentType (H.responseHeaders r), H.responseBody r) `shouldBe` (Just "text/plain", "plain")
   describe "a Unix socket" $
     it "carries calls" $ do
       tmp <- getTemporaryDirectory

@@ -62,9 +62,9 @@ module Warpy.Docs
   )
 where
 
+import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as L
-import Data.Aeson.Encoding qualified as E
 import Data.FileEmbed (embedFile, makeRelativeToProject)
 import Data.Text (Text)
 import Data.Text qualified as T

@@ -72,15 +72,12 @@ module Warpy.Server
     RouteInfo (..),
     serve,
     serveWith,
-    servePieces,
-    servePiecesWith,
     serveReply,
     serveReplyWith,
     serveSocket,
     serveSocketWith,
     withMeta,
     Action (..),
-    Reply (..),
 
     -- * Pieces
     module Warpy.Server.Pieces,
@@ -123,7 +120,6 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
 import Network.HTTP.Types
   ( Method,
-    ResponseHeaders,
     Status,
     hContentType,
     methodDelete,
@@ -132,11 +128,10 @@ import Network.HTTP.Types
     methodPost,
     parseQueryText,
     status101,
-    status200,
   )
 import Network.Wai qualified as Wai
-import Network.Wai.Internal qualified as WaiI
 import Network.Wai.Handler.WebSockets qualified as WaiWS
+import Network.Wai.Internal qualified as WaiI
 import Network.WebSockets qualified as WS
 import Warpy.Client (channelOf)
 import Warpy.Docs (DocsPaths (..), Site, answerDocs, docsUnder, site)
@@ -153,7 +148,7 @@ import Warpy.Request
     pathTemplate,
     queryNames,
   )
-import Warpy.Response (Outcome (..), Outgoing (..), Response (..), mediaType)
+import Warpy.Response (Outgoing (..), Payload (..), Response (..), mediaType)
 import Warpy.Server.Pieces
 import Warpy.Server.Router
 import Warpy.Socket (Channel, SocketEndpoint (..))
@@ -189,19 +184,11 @@ data Route r m = Route
 
 -- | What a route does with a request that it parsed.
 data Action r
-  = Http (r -> Incoming -> Either ParamError (IO Reply))
+  = Http (r -> Incoming -> Either ParamError (IO Outgoing))
   | -- | a WebSocket: the action runs before the upgrade, and an error of the
     -- API that it throws is answered with its status; what it gives takes
     -- the pending connection, which it accepts or rejects
     Socket (r -> Incoming -> Either ParamError (IO (WS.PendingConnection -> IO ())))
-
--- | What a handler gives the server to send: a whole answer, as
--- @Whole (e.response.send x)@ writes a value @x@ of an endpoint @e@; or an
--- answer in pieces, with its status and headers ('erase' makes the pieces
--- of any type into these).
-data Reply
-  = Whole !Outgoing
-  | Streamed !Status !ResponseHeaders (Pieces ())
 
 -- | What a route is, from its endpoint's description.
 infoOf :: Method -> Text -> [PathPiece] -> RouteInfo
@@ -224,40 +211,26 @@ serve e h = serveWith e (const h)
 -- | A route of an endpoint and its handler, which also gets the context
 -- that 'around' made for the request: for an application that makes one.
 serveWith :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
-serveWith e h = routeOf e (\r inc -> (\i -> Whole . e.response.send <$> h r i) <$> parseRequest e.request inc)
+serveWith e h = routeOf e (\r inc -> (\i -> e.response.send <$> h r i) <$> parseRequest e.request inc)
 
--- | A route whose handler gives its answer in pieces, sent as they are read
--- (see "Warpy.Server.Pieces"), with the status 200 and the content type of
--- the endpoint's response: of its first outcome, for a response of one
--- content type. A response of several ('Warpy.Response.choice'), whose
--- content type the request decides, is served with 'serveReply'.
-servePieces :: Endpoint i o -> (i -> IO (Pieces o)) -> Route r ()
-servePieces e h = servePiecesWith e (const h)
-
--- | 'servePieces' with the context that 'around' made.
-servePiecesWith :: Endpoint i o -> (r -> i -> IO (Pieces o)) -> Route r ()
-servePiecesWith e h = routeOf e $ \r inc ->
-  (\i -> Streamed status200 headers . erase <$> h r i) <$> parseRequest e.request inc
-  where
-    headers = [(hContentType, o.contentType) | o <- take 1 e.response.outcomes]
-
--- | A route whose handler gives the server what to send ('Reply'): a whole
--- answer, or pieces with the status and headers that it chooses. For an
--- answer whose headers the request decides, as haskoin-store's block of
--- Blockchain.info, sent as hexadecimal text or as JSON; and for a stream
--- whose headers are sent at once. The input is still typed and parsed by
--- the endpoint's description; what the handler sends is not held to the
--- endpoint's response by the compiler, which is why 'serve' and
--- 'servePieces' are the rule and this the exception.
-serveReply :: Endpoint i o -> (i -> IO Reply) -> Route r ()
+-- | A route whose handler gives the server what to send ('Warpy.Response.Outgoing'): a
+-- status, headers, and a body of bytes or of pieces, which it chooses. For
+-- an answer whose headers the request decides, as haskoin-store's block of
+-- Blockchain.info, sent as hexadecimal text or as JSON. The input is still
+-- typed and parsed by the endpoint's description; what the handler sends is
+-- not held to the endpoint's response by the compiler, which is why 'serve'
+-- is the rule and this the exception. A stream needs no such route: an
+-- endpoint whose response is a t'Warpy.Stream.Stream' is sent in pieces by
+-- 'serve'.
+serveReply :: Endpoint i o -> (i -> IO Outgoing) -> Route r ()
 serveReply e h = serveReplyWith e (const h)
 
 -- | 'serveReply' with the context that 'around' made.
-serveReplyWith :: Endpoint i o -> (r -> i -> IO Reply) -> Route r ()
+serveReplyWith :: Endpoint i o -> (r -> i -> IO Outgoing) -> Route r ()
 serveReplyWith e h = routeOf e (\r inc -> h r <$> parseRequest e.request inc)
 
 -- | The route of an endpoint, given what it does.
-routeOf :: Endpoint i o -> (r -> Incoming -> Either ParamError (IO Reply)) -> Route r ()
+routeOf :: Endpoint i o -> (r -> Incoming -> Either ParamError (IO Outgoing)) -> Route r ()
 routeOf e act =
   Route
     { info = (infoOf e.method e.summary (pathPieces e.request)) {template = pathTemplate e.request},
@@ -612,41 +585,44 @@ application s routes
       r <- tryHandler act
       case r of
         Left ex -> failed ex respond
-        Right (Whole out) -> respond (Wai.responseLBS out.status out.headers out.body)
-        Right (Streamed st hs pieces) -> do
-          -- only the separators are kept from here on: the record holds the
-          -- head of the list of actions, and with it every piece already
-          -- read, which would make the memory of the answer its length
-          let !before = pieces.before
-              !between = pieces.between
-              !after = pieces.after
-          (pull, stop) <- openPieces pieces
-          -- only the first action runs before the status: one that gives no
-          -- bytes sends the status at once, for a stream whose first piece
-          -- may be long in coming
-          first <- tryHandler pull
-          case first of
-            Left ex -> stop >> failed ex respond
-            Right firstPiece ->
-              respond . Wai.responseStream st hs $ \write flush ->
-                flip Ex.finally stop $ do
-                  write before
-                  flush
-                  -- wrote: whether a piece is written, and a separator is
-                  -- due before the next
-                  let loop wrote =
-                        nextPiece pull >>= \case
-                          Nothing -> return ()
-                          Just more -> do
-                            write ((if wrote then between else mempty) <> B.lazyByteString more)
-                            flush
-                            loop True
-                  case firstPiece of
-                    Nothing -> return ()
-                    Just bytes
-                      | L.null bytes -> loop False
-                      | otherwise -> write (B.lazyByteString bytes) >> flush >> loop True
-                  write after
+        Right (Outgoing st hs (Bytes bytes)) -> respond (Wai.responseLBS st hs bytes)
+        -- matched by its constructor, so that nothing holds the t'Outgoing'
+        -- and with it the head of the list of actions
+        Right (Outgoing st hs (InPieces pieces)) -> sendPieces st hs pieces respond
+    sendPieces st hs pieces respond = do
+      -- only the separators are kept from here on: the record holds the
+      -- head of the list of actions, and with it every piece already
+      -- read, which would make the memory of the answer its length
+      let !before = pieces.before
+          !between = pieces.between
+          !after = pieces.after
+      (pull, stop) <- openPieces pieces
+      -- only the first action runs before the status: one that gives no
+      -- bytes sends the status at once, for a stream whose first piece
+      -- may be long in coming
+      first <- tryHandler pull
+      case first of
+        Left ex -> stop >> failed ex respond
+        Right firstPiece ->
+          respond . Wai.responseStream st hs $ \write flush ->
+            flip Ex.finally stop $ do
+              write before
+              flush
+              -- wrote: whether a piece is written, and a separator is
+              -- due before the next
+              let loop wrote =
+                    nextPiece pull >>= \case
+                      Nothing -> return ()
+                      Just more -> do
+                        write ((if wrote then between else mempty) <> B.lazyByteString more)
+                        flush
+                        loop True
+              case firstPiece of
+                Nothing -> return ()
+                Just bytes
+                  | L.null bytes -> loop False
+                  | otherwise -> write (B.lazyByteString bytes) >> flush >> loop True
+              write after
     -- the next piece that is not empty
     nextPiece pull =
       pull >>= \case

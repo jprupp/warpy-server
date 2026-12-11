@@ -16,10 +16,10 @@ module ToyServer
   )
 where
 
+import Control.Concurrent.MVar (MVar, newMVar, readMVar)
 import Control.Exception (throwIO)
 import Control.Monad (forM_)
 import Data.ByteString (ByteString)
-import Control.Concurrent.MVar (MVar, newMVar, readMVar)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -56,15 +56,15 @@ routes net st =
     serve postNote $ \note -> do
       new <- atomicModifyIORef' st.notes $ \m -> (Map.insert note () m, Map.notMember note m)
       return (new, hex.render note),
-    servePieces numbers $ \count -> do
+    serve numbers $ \count -> do
       let final = fromIntegral count :: Int
           batch = 1000
           pages = [[k .. min final (k + batch) - 1] | k <- [0, batch .. final - 1]]
-      return (arrayPieces 4 numberJson [return [Number k (k * k) | k <- page] | page <- pages]),
+      return (stream [return [Number k (k * k) | k <- page] | page <- pages]),
     -- a stream without end: the status at once, then a number each time
     -- one is asked for, after the first waits for the gate
-    servePieces ticks $ \() ->
-      return . linePieces 1 numberJson $
+    serve ticks $ \() ->
+      return . readingAhead 1 . stream $
         return [] : (readMVar st.ticking >> return [Number 0 0]) : [return [Number k (k * k)] | k <- [1 ..]],
     serve health $ \() -> do
       ok <- atomicModifyIORef' st.healthy (\h -> (h, h))
@@ -94,4 +94,3 @@ routes net st =
   where
     tshow :: (Show a) => a -> Text
     tshow = T.pack . show
-

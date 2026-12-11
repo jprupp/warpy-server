@@ -15,9 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The server of warpy's endpoints on Warp: a router over a trie of path
   segments, handlers in `IO` (`serve`, and `serveWith` for a handler that
   takes the context of `around`), application metadata on routes and a
-  wrapper around every request (`around`), responses streamed in pieces read
-  and encoded ahead (`servePieces`), and WebSocket endpoints on the same
-  router.
+  wrapper around every request (`around`), streams sent in pieces read and
+  encoded ahead (`serve` of an endpoint whose response is warpy's `Stream`),
+  and WebSocket endpoints on the same router.
 - A wrong method answered 405 with the methods of the path in `Allow`, or
   404 for an API that must keep it (`wrongMethod`).
 - The documentation site: the OpenAPI file as JSON and YAML and a page of
@@ -39,11 +39,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An error is answered with the headers that the API documents for it
   (warpy's `ErrorHeader`, through `errorAnswer`), so that what is sent is
   what the documentation shows.
-- `linePieces`: a response of JSON lines (warpy's `jsonLines`) sent as each
-  action gives its values, for a stream without end such as haskoin-store's
-  `/events`. Only the first action of any pieces runs before the status: one
-  that gives no bytes sends the status at once, so that such a stream starts
-  before its first event.
+- A stream of JSON lines (warpy's `jsonLines`) is sent as each action gives
+  its values, for a stream without end such as haskoin-store's `/events`.
+  Only the first action of any stream runs before the status: one that gives
+  no items sends the status at once, so that such a stream starts before its
+  first event.
 - Tests of warpy's client over TLS against the toy API served with
   warp-tls (a test dependency only): a call and a WebSocket conversation
   with the test authority trusted, and nothing sent when it is not or when
@@ -67,14 +67,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `badCapture = RefusedByRoute`: a capture that does not parse is refused
   as a parameter of the route of the path's shape (`lookupShape`), after
   its unknown parameters, rather than no match.
-- `serveReply`: a handler that gives what to send, its status and headers
-  its own, for an answer whose content type the request decides.
-- `arrayPiecesUntil`, `linePiecesUntil` and `rawPiecesUntil`: pieces whose
-  actions may end the body; `Pieces`' actions give a `Maybe`.
+- `serveReply`: a handler that gives what to send (warpy's `Outgoing`), its
+  status, headers and body, of bytes or of pieces, its own, for an answer
+  whose content type the request decides.
+- A stream ends where an action says so (warpy's `streamUntil`), the body
+  whole, the actions after it not run.
 - `observing` and `Sent`: what was answered, its status and size, told to
   the application once it is sent.
 
 ### Changed
+
+- Streams are warpy's: `serve` sends in pieces any endpoint whose response is
+  a `Stream`, by its description alone. Gone: `servePieces`,
+  `servePiecesWith`, `Reply`, `erase`, and the builders `arrayPieces`,
+  `linePieces`, `rawPieces` and their `…Until` forms. `Warpy.Server.Pieces`
+  keeps the reading ahead (`openPieces`, `ahead`) of warpy's `Pieces`, and
+  `serveReply`'s handler gives an `Outgoing`.
 
 - `around` gives the rest of the work the function that it answers with,
   so that the application can see what is sent (`Around`, `Respond`).
