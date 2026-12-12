@@ -60,10 +60,10 @@
                 "sha256-S/14+gi+H4KTZEAKrx8TJgZgZHgsnFvDbYLG97J1xXs=";
               network = hackage "network" "3.2.12.0"
                 "sha256-OLWecRLDgqq9CmlS8XVnNtx/7bU0XWKIVRG8hJFunyQ=";
-              # Tests off: they run outside Nix (haskell-dev). The source
-              # is only what the build reads, so that a change of the
-              # README builds nothing.
-              warpy-server = hl.dontCheck (final.callCabal2nix "warpy-server" librarySource c);
+              # Nix runs the tests of the package in its build (doCheck, the
+              # default of nixpkgs). The source is only what the build and the
+              # tests read, so that a change of the README builds nothing.
+              warpy-server = final.callCabal2nix "warpy-server" testSource c;
             };
           librarySource = lib.fileset.toSource {
             root = ./.;
@@ -98,8 +98,11 @@
             default = hs.warpy-server;
             inherit (dev) dev-tests release-tests docs;
           };
+          # `nix flake check` builds the package, so it runs the tests
+          checks.default = hs.warpy-server;
         });
     in {
       packages = lib.mapAttrs (_: s: s.packages) perSystem;
+      checks = lib.mapAttrs (_: s: s.checks) perSystem;
     };
 }

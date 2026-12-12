@@ -1,6 +1,9 @@
 # What sets warpy-server apart for haskell-dev, the development loop of
 # https://github.com/jprupp/tools: `haskell-dev build`, `test` and `docs`.
 
+# The builder of haskell-dev here: Nix. `--stack` on the command line overrides it.
+builder = "nix"
+
 # The tests take about two seconds, the list of 100,000 items and three
 # streams of 64 MB compressed included: the processes would cost more to
 # start than they save.

@@ -283,25 +283,25 @@ repository. It is being built for
 must stay the same on the wire when it moves onto warpy. Expect the API to
 change until haskoin-store runs on it.
 
-## Building
+## Building and testing
 
-With [Stack](https://haskellstack.org), on the snapshot of `stack.yaml` (GHC
-9.12):
+Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too, and are tested before a release.
+
+**With Nix.**
 
 ```sh
-stack build
-stack test
+nix build             # warpy-server: builds the library and runs its tests
+nix flake check       # the same, as the flake's check
+nix build .#docs      # the Haddock pages
 ```
 
-**With Nix.** `haskell-dev test --nix` and `haskell-dev docs --nix`
-([jprupp/tools](https://github.com/jprupp/tools)) build the outputs
-`dev-tests` (`release-tests` with `--release`) and `docs` of `flake.nix`
-with `nix build`, then run the tests from the checkout and check the
-pages. The flake takes GHC and the libraries from the
-nixpkgs of haskoin-store's flake. Nix builds only the files that git
-knows: `git add -N` a new module first. The project's binary cache,
-which `flake.nix` names, serves only a machine that trusts it
-(haskoin-store's `docs/nix.md`, "The binary cache for development").
+`nix build` builds the library and runs its test suite in Nix's sandbox (nixpkgs' default `doCheck`): a failing test fails the build. To use the package from another flake, add `inputs.warpy-server.url = "github:jprupp/warpy-server";` and take `warpy-server.packages.${system}.default`. `flake.nix` names the project's binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user it trusts, or with `--accept-flake-config`. Nix sees only the files that git knows: `git add -N` a new file before a build.
+
+**With Stack.** `stack build` and `stack test`, on the snapshot of `stack.yaml`.
+
+**With Cabal.** `cabal build` and `cabal test`: the `.cabal` file is in the repository (generated from `package.yaml` by hpack).
+
+**The project's own checks** run on Nix, because `haskell-dev.toml` says `builder = "nix"`: `haskell-dev test` and `haskell-dev docs` of [haskell-dev](https://github.com/jprupp/tools) build with Nix, run the tests and check the comments. `--stack` or `--cabal` on the command line runs them with Stack or Cabal instead.
 
 The tests run a toy API in the shapes of haskoin-store's over a real socket:
 the same toy API that warpy's tests call with its client. A property runs 10
