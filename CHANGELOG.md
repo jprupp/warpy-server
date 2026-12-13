@@ -60,8 +60,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   route, and not in a `GET`, `HEAD` or `DELETE`, whose body HTTP gives no
   meaning: such a body is not read (`readsForm`, `formsAsHttpSays`).
   `formsInAnyMethod` reads the forms of every method, for an API that did.
-  Before, a form was read in the `POST` of an endpoint also posted whatever
-  its content type, and in no other request.
 - `fallback`: the error that answers every request that no route takes,
   for a server that answers everything alike but a few routes (a 503 while
   it prepares).
@@ -79,9 +77,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Streams are warpy's: `serve` sends in pieces any endpoint whose response is
-  a `Stream`, by its description alone. Gone: `servePieces`,
-  `servePiecesWith`, `Reply`, `erase`, and the builders `arrayPieces`,
-  `linePieces`, `rawPieces` and their `…Until` forms. `Warpy.Server.Pieces`
+  a `Stream`, by its description alone. `Warpy.Server.Pieces`
   keeps the reading ahead (`openPieces`, `ahead`) of warpy's `Pieces`, and
   `serveReply`'s handler gives an `Outgoing`.
 

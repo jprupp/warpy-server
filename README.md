@@ -278,10 +278,9 @@ block of 32 MB came out 3 bytes longer with zstd, in the same time.
 
 Young: version 0.1.0, released with warpy under the same version, not on
 Hackage yet. Until then, `stack.yaml` takes warpy from a commit of its
-repository. It is being built for
-[haskoin-store](https://github.com/haskoin/haskoin-store), whose HTTP API
-must stay the same on the wire when it moves onto warpy. Expect the API to
-change until haskoin-store runs on it.
+repository. It serves the HTTP API of
+[haskoin-store](https://github.com/haskoin/haskoin-store), unchanged on the
+wire.
 
 ## Building and testing
 
