@@ -3,7 +3,7 @@ module CompressionSpec (spec) where
 import Codec.Compression.Zstd.FFI qualified as Z
 import Control.Concurrent (yield)
 import Control.Concurrent.Async (mapConcurrently)
-import Control.Exception (bracket, throwIO)
+import Control.Exception (bracket, evaluate, throwIO)
 import Control.Monad (forM, forM_, unless, when)
 import Data.Bits (shiftL, shiftR, xor)
 import Data.ByteString (ByteString)
@@ -24,7 +24,7 @@ import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats)
 import Network.HTTP.Types
 import Network.Wai qualified as Wai
 import Network.Wai.Internal qualified as WaiI
-import System.Mem (performMajorGC)
+import System.Mem (getAllocationCounter, performMajorGC)
 import Test.Hspec
 import Test.QuickCheck
 import Warpy.Compression
@@ -386,13 +386,26 @@ spec = do
 
   describe "a short answer" $ do
     -- 1,000 answers of 1,093 bytes, as the report of a server's health,
-    -- each from a builder: the bytes allocated for one of them
+    -- each from a builder: the bytes that the compression of one of them
+    -- allocates, beyond those of the same answer sent as it is. Both are
+    -- measured in the same build, and the body is read whole in both: the
+    -- code of the application, of the test and of the libraries allocates
+    -- about three times more without optimisation (haskell-dev build) than
+    -- with it, so only the difference measures the middleware in either.
+    -- The allocation counter of this thread counts each byte; the
+    -- statistics of the runtime count them only at a collection.
     let app _ respond = respond (Wai.responseBuilder status200 json (B.lazyByteString (jsonOf 1093)))
+        allocatedFor accepted = do
+          start <- getAllocationCounter
+          forM_ [1 .. 1000 :: Int] $ \_ -> do
+            g <- run middleware app (accepting accepted)
+            evaluate (sum [BS.length b | Wrote b <- g.events])
+          end <- getAllocationCounter
+          return ((start - end) `div` 1000)
         allocatedBy c = do
-          start <- allocatedBytes
-          forM_ [1 .. 1000 :: Int] $ \_ -> run middleware app (accepting [if c == Zstd then "zstd" else "gzip"])
-          end <- allocatedBytes
-          return ((end - start) `div` 1000)
+          plain <- allocatedFor []
+          coded <- allocatedFor [if c == Zstd then "zstd" else "gzip"]
+          return (coded - plain)
     -- the room that zstd asks for a stream is 132 kB, more than the whole
     -- of what such an answer takes without it
     it "takes no room for the output of a long stream (Zstd)" $
@@ -442,7 +455,6 @@ spec = do
       grows True Zstd >>= (`shouldSatisfy` (> 32000000))
   where
     liveBytes = (.gc.gcdetails_live_bytes) <$> getRTSStats
-    allocatedBytes = (.allocated_bytes) <$> getRTSStats
 
 -- | What the client could read at each flush that reached it.
 readableAtFlushes :: Coding -> [Event] -> IO [ByteString]
