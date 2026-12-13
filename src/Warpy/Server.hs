@@ -61,7 +61,7 @@
 -- A t'Route' @r m@ has a handler that takes a context @r@, which 'around'
 -- makes for each request (a database snapshot, a deadline, a logger), and
 -- metadata @m@ that the application attaches ('withMeta') and 'around'
--- reads: haskoin-store classes each route as light or heavy, and admits it
+-- reads: haskoin-store classes each route as light, short or long, and admits it
 -- under a limit of its class. warpy knows nothing of either: they are type
 -- parameters, read only by the application's own functions. This is the
 -- whole of what warpy offers for the cross-cutting work of a server, and it
@@ -212,8 +212,7 @@ serveWith e h = routeOf e (\r inc -> (\i -> e.response.send <$> h r i) <$> parse
 
 -- | A route whose handler gives the server what to send ('Warpy.Response.Outgoing'): a
 -- status, headers, and a body of bytes or of pieces, which it chooses. For
--- an answer whose headers the request decides, as haskoin-store's block of
--- Blockchain.info, sent as hexadecimal text or as JSON. The input is still
+-- an answer whose headers the request decides. The input is still
 -- typed and parsed by the endpoint's description; what the handler sends is
 -- not held to the endpoint's response by the compiler, which is why 'serve'
 -- is the rule and this the exception. A stream needs no such route: an
@@ -415,10 +414,8 @@ formsAsHttpSays :: Method -> Maybe BS.ByteString -> Bool
 formsAsHttpSays m ct = m `notElem` [methodGet, methodHead, methodDelete] && formsInAnyMethod m ct
 
 -- | A body is a form in a request of any method whose content type says so:
--- for an API that read the forms of @GET@s and must go on. haskoin-store's
--- router did, and compared the content type whole, without parameters,
--- which its setting writes as
--- @\\_ ct -> ct == Just \"application\/x-www-form-urlencoded\"@.
+-- for an API that reads the forms of @GET@s. The content type is compared
+-- without its parameters.
 formsInAnyMethod :: Method -> Maybe BS.ByteString -> Bool
 formsInAnyMethod _ = maybe False ((== "application/x-www-form-urlencoded") . mediaType)
 
@@ -434,12 +431,12 @@ data BadCapture
     -- the API's 'param' answers as it likes: a 400 that names the
     -- parameter, or the API's 404. That route's work comes first, as for
     -- any parameter: its unknown parameters are refused before it, as
-    -- haskoin-store's router did
+    -- haskoin-store does
     RefusedByRoute
   deriving stock (Eq, Show)
 
 -- | Settings with no work around the handlers, whose context is @()@: the
--- body read before routing, unknown parameters refused, forms as HTTP says
+-- body read before 'around', unknown parameters refused, forms as HTTP says
 -- of up to a megabyte, a capture that does not parse no match, a wrong
 -- method answered 405, no fallback, and the documentation under
 -- @\/docs\/@ ('docsUnder').
