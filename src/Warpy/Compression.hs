@@ -121,6 +121,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Builder.Extra qualified as BE
+import Data.ByteString.Builder.Internal qualified as BI
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.ByteString.Unsafe qualified as BU
@@ -240,7 +241,7 @@ compressWith s app req respond
       Gzip -> s.gzipLevel
     -- a builder run into a first buffer of the threshold: one piece
     -- shorter than it is the whole of a short answer
-    measured = BE.toLazyByteStringWith (BE.untrimmedStrategy smallestCompressed BE.defaultChunkSize) L.empty
+    measured = BE.toLazyByteStringWith growingBuffers L.empty
     short = \case
       [] -> True
       [only] -> BS.length only < smallestCompressed
@@ -248,6 +249,24 @@ compressWith s app req respond
     declaredShort hs = case lookup hContentLength hs >>= C.readInt of
       Just (n, rest) | BS.null rest -> n < smallestCompressed
       _ -> False
+
+-- | The buffers that a builder is run into: the first of the threshold,
+-- then each one twice the one before, up to the 32 kB of a chunk of a
+-- lazy byte string, and none is trimmed, since they are compressed and
+-- dropped at once.
+--
+-- A second buffer of 32 kB at once, as 'BE.untrimmedStrategy' gives, is
+-- 32 kB of pinned memory for the last 200 bytes of an answer of 1 kB,
+-- which costs the collector as the room of the compressor did (see
+-- 'withEncoder'). A long answer reaches the buffers of 32 kB after 54 kB,
+-- and the bytes that a compressor makes do not depend on where its input
+-- is cut.
+growingBuffers :: BE.AllocationStrategy
+growingBuffers = BI.customStrategy next smallestCompressed (\_ _ -> False)
+  where
+    next = \case
+      Nothing -> BI.newBuffer smallestCompressed
+      Just (full, least) -> BI.newBuffer (max least (min BE.defaultChunkSize (2 * BI.bufferSize full)))
 
 -- | The body of an answer that may be compressed.
 data Body = Built B.Builder | Streamed Wai.StreamingBody

@@ -397,6 +397,11 @@ spec = do
     -- of what such an answer takes without it
     it "takes no room for the output of a long stream (Zstd)" $
       allocatedBy Zstd >>= (`shouldSatisfy` (< 100000))
+    -- a second buffer of 32 kB for the end of the body, and 32 kB for the
+    -- output of zlib, were each more than this
+    forM_ [Zstd, Gzip] $ \c ->
+      it ("takes memory by its length, a few times its bytes (" <> show c <> ")") $
+        allocatedBy c >>= (`shouldSatisfy` (< 32000))
 
   describe "a long stream" $ do
     -- 64 pieces of 1 MB of random bytes, which neither coding can shrink:
