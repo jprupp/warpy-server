@@ -120,7 +120,6 @@ test-suite spec
     , http-client
     , http-types
     , network
-    , process
     , streaming-commons
     , text >=2.0
     , wai

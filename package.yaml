@@ -87,7 +87,6 @@ tests:
       - http-client
       - http-types
       - network
-      - process
       - QuickCheck >= 2.14
       # the decoders that read what the compression made, piece by piece
       - streaming-commons
@@ -110,5 +109,5 @@ benchmarks:
       - warpy-server
       - http-types
       - wai
-      # its gzip middleware, as the store used it, for comparison
+      # its gzip middleware, for comparison
       - wai-extra

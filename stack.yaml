@@ -9,7 +9,7 @@ extra-deps:
   # this with `warpy-0.1.0`.
   - git: https://github.com/jprupp/warpy.git
     commit: 22e995641c98cc5b2b851785b9aa03ead2faf9bb
-# For `stack --nix`, which CI runs: the one C library of the system that
+# For `stack --nix`: the one C library of the system that
 # the dependencies need is zlib, which the package zlib finds with
 # pkg-config (its flag pkg-config is on by default); websockets,
 # http-client and warp bring it. zstd needs none: its package compiles the
