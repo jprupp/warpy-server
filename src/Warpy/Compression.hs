@@ -88,8 +88,8 @@
 -- whole: the memory of an answer is that of its compressor, whatever the
 -- length of the answer. At the default levels that is 1.4 MB for zstd
 -- and about 270 kB for gzip, for each answer being compressed at the
--- time; a compressor of zstd is then kept for the next answer, one for
--- each capability of the runtime. When the application flushes its stream, the compressor flushes
+-- time; a compressor of each coding is then kept for the next answer,
+-- one for each capability of the runtime. When the application flushes its stream, the compressor flushes
 -- what it holds too, and the client can read everything written so far:
 -- a stream of events or a list sent in pieces still leaves piece by
 -- piece. A flush costs a few bytes.
@@ -452,7 +452,7 @@ data Encoder = Encoder
 withEncoder :: Coding -> Int -> Maybe Int -> (ByteString -> IO ()) -> (Encoder -> IO a) -> IO a
 withEncoder c lvl whole out act = case c of
   Gzip ->
-    bracket (newDeflate lvl) finalizeForeignPtr $ \held -> withForeignPtr held $ \zs ->
+    bracket (takeDeflate lvl) (giveDeflate lvl) $ \held -> withForeignPtr held $ \zs ->
       allocaBytes gzipSize $ \obuf -> do
         let emptyOut = ZL.c_set_avail_out zs obuf (fromIntegral gzipSize)
             -- one call of zlib, and how many bytes the room holds after it;
@@ -509,9 +509,8 @@ withEncoder c lvl whole out act = case c of
       | BS.null bytes = []
       | otherwise = let (a, b) = BS.splitAt 65536 bytes in a : slices b
 
--- | A compressor of gzip (zlib with the window of 32 kB and the header of
--- gzip) at a level, which the caller frees with 'finalizeForeignPtr' when
--- its answer ends.
+-- | A new compressor of gzip (zlib with the window of 32 kB and the
+-- header of gzip) at a level, which 'finalizeForeignPtr' frees.
 --
 -- 'Zlib.initDeflate' of streaming-commons was used before. It leaves the
 -- 270 kB of zlib to a finalizer, which runs after a collection that finds
@@ -525,6 +524,43 @@ newDeflate lvl = do
   zs <- ZL.zstreamNew
   ZL.deflateInit2 zs lvl (Zlib.WindowBits 31) 8 ZL.StrategyDefault
   newForeignPtr ZL.c_free_z_stream_deflate zs
+
+-- | The compressors of gzip that wait for their next answer, each with
+-- its level, as 'idleStreams' for zstd.
+--
+-- The 270 kB of a compressor are more than the C library gives back to
+-- the system at once: to make one and free it for each answer cost 6
+-- page faults an answer, and 12 of the 42 microseconds of an answer of
+-- 1 kB, in the kernel. A compressor that waits is started again with
+-- @deflateReset@, which keeps its level and its memory.
+idleDeflates :: IntMap (IORef (Maybe (Int, ForeignPtr ZL.ZStreamStruct)))
+idleDeflates = unsafePerformIO $ do
+  places <- getNumCapabilities
+  IntMap.fromList . zip [0 ..] <$> replicateM places (newIORef Nothing)
+{-# NOINLINE idleDeflates #-}
+
+-- | The compressor that waits in the place of this capability, started
+-- again, or a new one when the place is empty or holds one of another
+-- level. The compressor may come from an answer that failed in the
+-- middle: @deflateReset@ drops what it held, and its input, which may
+-- point into a piece of that answer, is set to nothing.
+takeDeflate :: Int -> IO (ForeignPtr ZL.ZStreamStruct)
+takeDeflate lvl =
+  idlePlace idleDeflates >>= (`atomicSwapIORef` Nothing) >>= \case
+    Just (kept, held) | kept == lvl -> do
+      r <- withForeignPtr held $ \zs -> ZL.c_set_avail_in zs nullPtr 0 >> c_deflateReset zs
+      if r == 0 then return held else finalizeForeignPtr held >> newDeflate lvl
+    Just (_, held) -> finalizeForeignPtr held >> newDeflate lvl
+    Nothing -> newDeflate lvl
+
+-- | Put a compressor of a level back for the next answer, and free the
+-- one that another thread put in the place meanwhile.
+giveDeflate :: Int -> ForeignPtr ZL.ZStreamStruct -> IO ()
+giveDeflate lvl held =
+  idlePlace idleDeflates >>= (`atomicSwapIORef` Just (lvl, held)) >>= mapM_ (finalizeForeignPtr . snd)
+
+foreign import ccall unsafe "deflateReset"
+  c_deflateReset :: Ptr ZL.ZStreamStruct -> IO CInt
 
 -- | The room for what zlib gives at a time, in bytes: a little more than
 -- the body when its length is known, since a body that does not compress
@@ -558,19 +594,20 @@ idleStreams = unsafePerformIO $ do
   IntMap.fromList . zip [0 ..] <$> replicateM places (newIORef nullPtr)
 {-# NOINLINE idleStreams #-}
 
--- | The place of the capability that runs this thread. The thread may
--- move to another capability before it puts its compressor back: it
--- then goes to the place of that one, which is as good.
-idlePlace :: IO (IORef (Ptr Z.CStream))
-idlePlace = do
+-- | The place of the capability that runs this thread, in a table of
+-- places. The thread may move to another capability before it puts its
+-- compressor back: it then goes to the place of that one, which is as
+-- good.
+idlePlace :: IntMap (IORef a) -> IO (IORef a)
+idlePlace places = do
   (capability, _) <- myThreadId >>= threadCapability
-  return (idleStreams IntMap.! (capability `mod` IntMap.size idleStreams))
+  return (places IntMap.! (capability `mod` IntMap.size places))
 
 -- | The compressor that waits in the place of this capability, or a new
 -- one when the place is empty.
 takeStream :: IO (Ptr Z.CStream)
 takeStream = do
-  kept <- idlePlace >>= (`atomicSwapIORef` nullPtr)
+  kept <- idlePlace idleStreams >>= (`atomicSwapIORef` nullPtr)
   if kept /= nullPtr
     then return kept
     else do
@@ -583,7 +620,7 @@ takeStream = do
 -- compressor that another thread put in the place meanwhile is freed.
 giveStream :: Ptr Z.CStream -> IO ()
 giveStream cs = do
-  other <- idlePlace >>= (`atomicSwapIORef` cs)
+  other <- idlePlace idleStreams >>= (`atomicSwapIORef` cs)
   when (other /= nullPtr) (void (Z.freeCStream other))
 
 -- | The room for what zstd gives at a time, in bytes: the most that a
