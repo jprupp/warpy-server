@@ -4,8 +4,6 @@
 -- through wai-extra's gzip middleware at its defaults for comparison.
 --
 -- > stack bench --ba 'health.json block.json ...'
---
--- The README's table was made so, on answers of haskoin-store.
 module Main (main) where
 
 import Control.Monad (forM, forM_, when)

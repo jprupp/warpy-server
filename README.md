@@ -18,7 +18,7 @@ routes st =
 No type-level lists, no monad transformers: a route is an endpoint and an
 `IO` function, and what an application does around every request
 (admission, timing, logging) is a plain function of its settings. The
-design of both packages, with what each decision rejected, is in warpy's
+design of both packages is in warpy's
 [`DESIGN.md`](https://github.com/jprupp/warpy/blob/master/DESIGN.md).
 
 ## A complete example
@@ -175,7 +175,7 @@ is answered with its status and body like any other.
   `Allow`; a fallback, if the application wants one, for the rest.
 - **Forms** of parameters in a body when its content type says so, in the
   methods whose body HTTP gives a meaning (`readsForm`; `formsInAnyMethod`
-  for an API that read the forms of `GET`s).
+  for an API that reads the forms of `GET`s).
 - **Handlers in `IO`**, `serve` for those that need nothing more than their
   input, and `serveWith` for those that take the context that the
   application's `around` makes for each request.
@@ -246,33 +246,9 @@ serveCompressed app =
 Leave it out when a proxy in front of the server compresses, or when the
 answers are short or compressed already.
 
-The levels were chosen by measuring answers of
-[haskoin-store](https://github.com/haskoin/haskoin-store) on its public
-test network, and a block of 32 MB of Bitcoin Cash as hexadecimal in JSON,
-through the middleware on the release build (`stack bench --ba 'FILE ...'`,
-`bench/Compression.hs`). CPU time for one answer, on one core:
-
-| Answer | Bytes | gzip 1 | gzip 6 | zstd -1 | zstd 1 | zstd 2 | zstd 3 |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| a transaction | 939 | 598, 32 µs | 598, 31 µs | 878, 6 µs | 606, 9 µs | 604, 11 µs | 603, 20 µs |
-| `/health` | 2,332 | 931, 32 µs | 900, 37 µs | 1,296, 8 µs | 995, 11 µs | 968, 14 µs | 941, 23 µs |
-| a block, its transaction ids | 7,161 | 3,861, 68 µs | 3,854, 82 µs | 7,170, 7 µs | 3,851, 14 µs | 3,851, 17 µs | 3,865, 45 µs |
-| 100 transactions of an address | 11,501 | 4,055, 70 µs | 4,033, 90 µs | 7,017, 18 µs | 3,758, 25 µs | 3,784, 28 µs | 3,866, 51 µs |
-| 100 unspent outputs | 25,701 | 4,877, 79 µs | 4,829, 131 µs | 7,971, 24 µs | 4,391, 30 µs | 4,413, 33 µs | 4,511, 58 µs |
-| 117 blocks, without transactions | 69,448 | 23,010, 0.46 ms | 21,755, 0.75 ms | 35,623, 0.13 ms | 19,858, 0.18 ms | 20,056, 0.17 ms | 20,820, 0.23 ms |
-| a raw block of 96 kB | 192,617 | 75,455, 1.7 ms | 73,975, 2.4 ms | 132,827, 0.18 ms | 68,621, 0.30 ms | 68,729, 0.44 ms | 70,697, 0.76 ms |
-| the transactions of that block | 283,705 | 93,991, 2.0 ms | 89,931, 2.9 ms | 152,722, 0.25 ms | 83,499, 0.39 ms | 83,535, 0.56 ms | 86,456, 0.93 ms |
-| a raw block of 32 MB | 63,995,261 | 21.8 MB, 458 ms | 21.1 MB, 777 ms | 35.8 MB, 94 ms | 18.6 MB, 124 ms | 18.8 MB, 159 ms | 20.2 MB, 305 ms |
-
-Each cell is the bytes sent and the CPU time. gzip 1 is what wai-extra's
-gzip middleware sends, byte for byte, in the same time. zstd at level 1 is
-the default: from 3 kB up it is smaller than gzip at any level, and it
-takes 2.5 to 5.5 times less CPU time than gzip 1. Levels 2 and 3 take more
-time and make hexadecimal larger; the negative levels leave hexadecimal at
-half its size. gzip stays at level 1, which clients that read only gzip
-got before. Answers under 860 bytes (a balance: 144; the best block: 504)
-are sent as they are. Sent as a stream of 512 kB pieces, each flushed, the
-block of 32 MB came out 3 bytes longer with zstd, in the same time.
+The defaults are zstd level 1 and gzip level 1. `bench/Compression.hs`
+measures other levels, on answers of your own, through the middleware.
+Answers under 860 bytes are sent as they are.
 
 ## Status
 
@@ -284,8 +260,8 @@ wire.
 
 ## Building and testing
 
-Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too, and are tested before a
-release.
+Nix is the builder for everyday work, chosen in `haskell-dev.toml`. Stack and Cabal work too: CI builds
+with Stack on every push, and both are tested before a release.
 
 **With Nix.**
 
@@ -297,7 +273,13 @@ nix develop -c cabal test      # build and test with Cabal in it, offline
 nix develop -c cabal haddock   # the Haddock pages
 ```
 
-`nix build` builds the library and runs its test suite in Nix's sandbox (nixpkgs' default `doCheck`): a failing test fails the build. To use the package from another flake, add `inputs.warpy-server.url = "github:jprupp/warpy-server";` and take `warpy-server.packages.${system}.default`. `flake.nix` names the project's binary cache, `https://packages.haskoin.com/nix`; Nix uses it only for a user it trusts, or with `--accept-flake-config`. Nix sees only the files that git knows: `git add -N` a new file before a build.
+`nix build` builds the library and runs its test suite in Nix's sandbox (nixpkgs' default
+`doCheck`): a failing test fails the build. To use the package from another flake, add
+`inputs.warpy-server.url = "github:jprupp/warpy-server";` and take
+`warpy-server.packages.${system}.default`. `flake.nix` names the project's binary cache,
+`https://packages.haskoin.com/nix`; Nix uses it only for a user it trusts, or with
+`--accept-flake-config`. Nix sees only the files that git knows: `git add -N` a new file before a
+build.
 
 **With Stack.** `stack build` and `stack test`, on the snapshot of `stack.yaml`.
 

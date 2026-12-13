@@ -97,19 +97,9 @@
 --
 -- = The levels
 --
--- zstd's default, level 1, was chosen by measuring answers of
--- haskoin-store (the README has the table). On every answer of more
--- than 3 kB it is smaller than gzip at levels 1 and 6, and it takes
--- from 2.5 to 5.5 times less CPU time than gzip at level 1. Levels 2 and 3
--- (3 is zstd's own default) take more time and make hexadecimal larger,
--- not smaller, and their compressors take 2.1 MB and 3.7 MB. The
--- negative levels are faster but leave hexadecimal at about half its
--- size, little better than its two characters for each byte. The highest
--- levels are slow and greedy: a compressor of level 19 takes 94 MB.
---
--- gzip stays at level 1, which wai-extra's gzip middleware uses for a
--- stream too: the clients that read only gzip get the bytes they got
--- before. Level 6 saves 2 to 5 per cent for 50 to 70 per cent more time.
+-- The defaults are zstd level 1 and gzip level 1. gzip stays at level 1,
+-- which wai-extra's gzip middleware uses for a stream too. @bench\/Compression.hs@
+-- measures other levels on answers of your own.
 module Warpy.Compression
   ( -- * The middleware
     compressing,
@@ -178,8 +168,8 @@ data Compression = Compression
     -- stream that the client reads with a tool that does not decompress,
     -- or answers that are compressed already. None by default.
     --
-    -- haskoin-store exempts its stream of events, which its clients
-    -- have always read as plain lines:
+    -- haskoin-store exempts its stream of events, whose clients
+    -- read plain lines:
     --
     -- > defaultCompression {exempt = \req -> Wai.pathInfo req == ["events"]}
     exempt :: Wai.Request -> Bool
