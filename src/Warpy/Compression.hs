@@ -88,7 +88,8 @@
 -- whole: the memory of an answer is that of its compressor, whatever the
 -- length of the answer. At the default levels that is 1.4 MB for zstd
 -- and about 270 kB for gzip, for each answer being compressed at the
--- time. When the application flushes its stream, the compressor flushes
+-- time; a compressor of each coding is then kept for the next answer,
+-- one for each capability of the runtime. When the application flushes its stream, the compressor flushes
 -- what it holds too, and the client can read everything written so far:
 -- a stream of events or a list sent in pieces still leaves piece by
 -- piece. A flush costs a few bytes.
@@ -113,28 +114,35 @@ module Warpy.Compression
 where
 
 import Codec.Compression.Zstd.FFI qualified as Z
+import Control.Concurrent (getNumCapabilities, myThreadId, threadCapability)
 import Control.Exception (bracket, throwIO)
-import Control.Monad (unless, when)
+import Control.Monad (replicateM, unless, void, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Builder.Extra qualified as BE
+import Data.ByteString.Builder.Internal qualified as BI
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.ByteString.Unsafe qualified as BU
 import Data.Char (isSpace, toLower)
-import Data.IORef (atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IntMap.Strict (IntMap)
+import Data.IntMap.Strict qualified as IntMap
 import Data.List (sortOn)
 import Data.Maybe (isJust, mapMaybe)
 import Data.Ord (Down (..))
 import Data.Streaming.ByteString.Builder (allNewBuffersStrategy, newBuilderRecv)
 import Data.Streaming.Zlib qualified as Zlib
+import Data.Streaming.Zlib.Lowlevel qualified as ZL
 import Data.Text (Text)
 import Data.Text qualified as T
 import Foreign.C.Types (CInt (..), CSize)
+import Foreign.ForeignPtr (ForeignPtr, finalizeForeignPtr, newForeignPtr, withForeignPtr)
 import Foreign.Marshal.Alloc (alloca, allocaBytes)
-import Foreign.Ptr (castPtr, nullPtr)
+import Foreign.Ptr (Ptr, castPtr, nullPtr)
 import Foreign.Storable (peek, poke)
+import GHC.IORef (atomicSwapIORef)
 import Network.HTTP.Types
   ( ResponseHeaders,
     Status,
@@ -149,6 +157,7 @@ import Network.HTTP.Types
   )
 import Network.Wai qualified as Wai
 import Network.Wai.Internal qualified as WaiI
+import System.IO.Unsafe (unsafePerformIO)
 
 -- | The settings of the compression: the level of each coding, and which
 -- requests are left alone.
@@ -210,14 +219,17 @@ compressWith s app req respond
           -- the stream takes the pieces from a reference and leaves it
           -- empty, so that the pieces sent can be collected while the
           -- rest is sent, whatever holds the function of the stream
+          -- its length is counted now, and not in the stream, which
+          -- would hold the pieces to count them
+          let !whole = sum (map BS.length chunks)
           held <- newIORef chunks
           respond . Wai.responseStream st (codedHeaders c hs) $ \write _ ->
-            withEncoder c (level c) (write . B.byteString) $ \e -> do
+            withEncoder c (level c) (Just whole) (write . B.byteString) $ \e -> do
               atomicModifyIORef' held ([],) >>= mapM_ e.feed
               e.finish
       Streamed body ->
         respond . Wai.responseStream st (codedHeaders c hs) $ \write flush ->
-          withEncoder c (level c) (write . B.byteString) $ \e -> do
+          withEncoder c (level c) Nothing (write . B.byteString) $ \e -> do
             (recv, rest) <- newBuilderRecv (allNewBuffersStrategy BE.defaultChunkSize)
             let pour popper = popper >>= \bytes -> unless (BS.null bytes) (e.feed bytes >> pour popper)
                 put b = recv b >>= pour
@@ -229,7 +241,7 @@ compressWith s app req respond
       Gzip -> s.gzipLevel
     -- a builder run into a first buffer of the threshold: one piece
     -- shorter than it is the whole of a short answer
-    measured = BE.toLazyByteStringWith (BE.untrimmedStrategy smallestCompressed BE.defaultChunkSize) L.empty
+    measured = BE.toLazyByteStringWith growingBuffers L.empty
     short = \case
       [] -> True
       [only] -> BS.length only < smallestCompressed
@@ -237,6 +249,24 @@ compressWith s app req respond
     declaredShort hs = case lookup hContentLength hs >>= C.readInt of
       Just (n, rest) | BS.null rest -> n < smallestCompressed
       _ -> False
+
+-- | The buffers that a builder is run into: the first of the threshold,
+-- then each one twice the one before, up to the 32 kB of a chunk of a
+-- lazy byte string, and none is trimmed, since they are compressed and
+-- dropped at once.
+--
+-- A second buffer of 32 kB at once, as 'BE.untrimmedStrategy' gives, is
+-- 32 kB of pinned memory for the last 200 bytes of an answer of 1 kB,
+-- which costs the collector as the room of the compressor did (see
+-- 'withEncoder'). A long answer reaches the buffers of 32 kB after 54 kB,
+-- and the bytes that a compressor makes do not depend on where its input
+-- is cut.
+growingBuffers :: BE.AllocationStrategy
+growingBuffers = BI.customStrategy next smallestCompressed (\_ _ -> False)
+  where
+    next = \case
+      Nothing -> BI.newBuffer smallestCompressed
+      Just (full, least) -> BI.newBuffer (max least (min BE.defaultChunkSize (2 * BI.bufferSize full)))
 
 -- | The body of an answer that may be compressed.
 data Body = Built B.Builder | Streamed Wai.StreamingBody
@@ -411,22 +441,41 @@ data Encoder = Encoder
 -- its bytes to a function. Its input is cut in slices of 64 kB, so that a
 -- call into C, during which the runtime cannot collect garbage, is short
 -- even for a long piece that compresses well.
-withEncoder :: Coding -> Int -> (ByteString -> IO ()) -> (Encoder -> IO a) -> IO a
-withEncoder c lvl out act = case c of
-  Gzip -> do
-    d <- Zlib.initDeflate lvl (Zlib.WindowBits 31)
-    let drain popper =
-          popper >>= \case
-            Zlib.PRDone -> return ()
-            Zlib.PRNext bytes -> out bytes >> drain popper
-            Zlib.PRError e -> throwIO e
-    act $
-      sliced
-        (\bytes -> Zlib.feedDeflate d bytes >>= drain)
-        (drain (Zlib.flushDeflate d))
-        (drain (Zlib.finishDeflate d))
-  Zstd ->
-    bracket newStream Z.freeCStream $ \cs ->
+--
+-- The length of the body, when it is known before the first byte (a
+-- builder, not a stream), sets the room for what the compressor gives at
+-- a time. zstd asks 132 kB for a stream of any length. That much pinned
+-- memory for each answer, however short, makes the collector run for
+-- every 30 answers, and leaves holes in the heap that the small objects
+-- between two of them keep from joining: a server of answers of 1 kB
+-- held 120 MB more than it used. A body of 1 kB gets 1.2 kB.
+withEncoder :: Coding -> Int -> Maybe Int -> (ByteString -> IO ()) -> (Encoder -> IO a) -> IO a
+withEncoder c lvl whole out act = case c of
+  Gzip ->
+    bracket (takeDeflate lvl) (giveDeflate lvl) $ \held -> withForeignPtr held $ \zs ->
+      allocaBytes gzipSize $ \obuf -> do
+        let emptyOut = ZL.c_set_avail_out zs obuf (fromIntegral gzipSize)
+            -- one call of zlib, and how many bytes the room holds after it;
+            -- zlib says Z_BUF_ERROR when a call had nothing to do
+            made call = do
+              r <- call zs
+              when (r < 0 && r /= zBufError) (throwIO (Zlib.ZlibException (fromIntegral r)))
+              left <- ZL.c_get_avail_out zs
+              return (gzipSize - fromIntegral left)
+            emit n = BS.packCStringLen (obuf, n) >>= out >> emptyOut
+            -- what zlib makes of a piece stays in the room until it is
+            -- full, and zlib has read the whole piece when it is not
+            feedG bytes = BU.unsafeUseAsCStringLen bytes $ \(p, n) -> do
+              ZL.c_set_avail_in zs p (fromIntegral n)
+              let go = made ZL.c_call_deflate_noflush >>= \n' -> when (n' == gzipSize) (emit n' >> go)
+              go
+            -- flush or end: until a call leaves nothing in the room
+            drainG call = made call >>= \n -> when (n > 0) (emit n >> drainG call)
+        emptyOut
+        act (sliced feedG (drainG ZL.c_call_deflate_flush) (drainG ZL.c_call_deflate_finish))
+  Zstd -> do
+    outSize <- zstdRoom whole
+    bracket takeStream giveStream $ \cs ->
       allocaBytes outSize $ \obuf -> alloca $ \outB -> alloca $ \inB -> do
         _ <- checked "ZSTD_initCStream" (Z.initCStream cs (fromIntegral lvl))
         let emptyOut = poke outB (Z.Buffer obuf (fromIntegral outSize) 0) :: IO ()
@@ -450,11 +499,7 @@ withEncoder c lvl out act = case c of
               when (left > 0) (drainWith name step)
         act (sliced feedZ (drainWith "ZSTD_flushStream" Z.flushStream) (drainWith "ZSTD_endStream" Z.endStream))
   where
-    outSize = fromIntegral Z.cstreamOutSize :: Int
-    newStream = do
-      cs <- Z.createCStream
-      when (cs == nullPtr) (ioError (userError "zstd: no memory for a compressor"))
-      return cs
+    gzipSize = gzipRoom whole
     checked name call = do
       r <- call
       when (Z.isError r) (ioError (userError (name <> ": " <> Z.getErrorName r)))
@@ -463,6 +508,132 @@ withEncoder c lvl out act = case c of
     slices bytes
       | BS.null bytes = []
       | otherwise = let (a, b) = BS.splitAt 65536 bytes in a : slices b
+
+-- | A new compressor of gzip (zlib with the window of 32 kB and the
+-- header of gzip) at a level, which 'finalizeForeignPtr' frees.
+--
+-- 'Zlib.initDeflate' of streaming-commons was used before. It leaves the
+-- 270 kB of zlib to a finalizer, which runs after a collection that finds
+-- the compressor dead: a server of short answers held 30 MB of dead
+-- compressors, and 2 GB under the collector that does not move, which
+-- runs finalizers late. It also takes 32 kB of pinned memory for the
+-- output of each answer, whatever its length. So the calls of zlib are
+-- made here, through the low level of the same package.
+newDeflate :: Int -> IO (ForeignPtr ZL.ZStreamStruct)
+newDeflate lvl = do
+  zs <- ZL.zstreamNew
+  ZL.deflateInit2 zs lvl (Zlib.WindowBits 31) 8 ZL.StrategyDefault
+  newForeignPtr ZL.c_free_z_stream_deflate zs
+
+-- | The compressors of gzip that wait for their next answer, each with
+-- its level, as 'idleStreams' for zstd.
+--
+-- The 270 kB of a compressor are more than the C library gives back to
+-- the system at once: to make one and free it for each answer cost 6
+-- page faults an answer, and 12 of the 42 microseconds of an answer of
+-- 1 kB, in the kernel. A compressor that waits is started again with
+-- @deflateReset@, which keeps its level and its memory.
+idleDeflates :: IntMap (IORef (Maybe (Int, ForeignPtr ZL.ZStreamStruct)))
+idleDeflates = unsafePerformIO $ do
+  places <- getNumCapabilities
+  IntMap.fromList . zip [0 ..] <$> replicateM places (newIORef Nothing)
+{-# NOINLINE idleDeflates #-}
+
+-- | The compressor that waits in the place of this capability, started
+-- again, or a new one when the place is empty or holds one of another
+-- level. The compressor may come from an answer that failed in the
+-- middle: @deflateReset@ drops what it held, and its input, which may
+-- point into a piece of that answer, is set to nothing.
+takeDeflate :: Int -> IO (ForeignPtr ZL.ZStreamStruct)
+takeDeflate lvl =
+  idlePlace idleDeflates >>= (`atomicSwapIORef` Nothing) >>= \case
+    Just (kept, held) | kept == lvl -> do
+      r <- withForeignPtr held $ \zs -> ZL.c_set_avail_in zs nullPtr 0 >> c_deflateReset zs
+      if r == 0 then return held else finalizeForeignPtr held >> newDeflate lvl
+    Just (_, held) -> finalizeForeignPtr held >> newDeflate lvl
+    Nothing -> newDeflate lvl
+
+-- | Put a compressor of a level back for the next answer, and free the
+-- one that another thread put in the place meanwhile.
+giveDeflate :: Int -> ForeignPtr ZL.ZStreamStruct -> IO ()
+giveDeflate lvl held =
+  idlePlace idleDeflates >>= (`atomicSwapIORef` Just (lvl, held)) >>= mapM_ (finalizeForeignPtr . snd)
+
+foreign import ccall unsafe "deflateReset"
+  c_deflateReset :: Ptr ZL.ZStreamStruct -> IO CInt
+
+-- | The room for what zlib gives at a time, in bytes: a little more than
+-- the body when its length is known, since a body that does not compress
+-- comes out longer by a few bytes, and never more than 32 kB, which is
+-- also the room of a body of unknown length. The bytes that zlib makes do
+-- not depend on it: a room that fills is sent and filled again.
+gzipRoom :: Maybe Int -> Int
+gzipRoom = maybe BE.defaultChunkSize (\whole -> min BE.defaultChunkSize (whole + whole `div` 16 + 64))
+
+-- | The answer of zlib to a call that had nothing to read and nothing
+-- more to write, @Z_BUF_ERROR@: not a failure.
+zBufError :: CInt
+zBufError = -5
+
+-- | The compressors of zstd that wait for their next answer: one place
+-- for each capability of the runtime when the first answer is compressed,
+-- empty (a null pointer) until a compressor is put back there.
+--
+-- A compressor of level 1 is 1.4 MB of tables, and to make one and free
+-- it for each answer took 1.5 of the 4.2 microseconds of an answer of
+-- 1 kB. A compressor that has ended an answer starts the next with
+-- @ZSTD_initCStream@, which makes the same bytes as a new one. The price
+-- is the memory of one compressor for each capability, kept as long as
+-- the program runs. A place for each capability, and not one list for
+-- all, so that the capabilities do not wait for each other; the places
+-- are of the program and not of a middleware, because 'compressing' is
+-- pure and has nowhere to make them.
+idleStreams :: IntMap (IORef (Ptr Z.CStream))
+idleStreams = unsafePerformIO $ do
+  places <- getNumCapabilities
+  IntMap.fromList . zip [0 ..] <$> replicateM places (newIORef nullPtr)
+{-# NOINLINE idleStreams #-}
+
+-- | The place of the capability that runs this thread, in a table of
+-- places. The thread may move to another capability before it puts its
+-- compressor back: it then goes to the place of that one, which is as
+-- good.
+idlePlace :: IntMap (IORef a) -> IO (IORef a)
+idlePlace places = do
+  (capability, _) <- myThreadId >>= threadCapability
+  return (places IntMap.! (capability `mod` IntMap.size places))
+
+-- | The compressor that waits in the place of this capability, or a new
+-- one when the place is empty.
+takeStream :: IO (Ptr Z.CStream)
+takeStream = do
+  kept <- idlePlace idleStreams >>= (`atomicSwapIORef` nullPtr)
+  if kept /= nullPtr
+    then return kept
+    else do
+      cs <- Z.createCStream
+      when (cs == nullPtr) (ioError (userError "zstd: no memory for a compressor"))
+      return cs
+
+-- | Put a compressor back for the next answer, whatever happened to this
+-- one: @ZSTD_initCStream@ starts a new frame from any state. The
+-- compressor that another thread put in the place meanwhile is freed.
+giveStream :: Ptr Z.CStream -> IO ()
+giveStream cs = do
+  other <- idlePlace idleStreams >>= (`atomicSwapIORef` cs)
+  when (other /= nullPtr) (void (Z.freeCStream other))
+
+-- | The room for what zstd gives at a time, in bytes: the most that a
+-- body of this length can compress to, so that one call takes the whole
+-- of it, and never more than the size that zstd asks for a stream, which
+-- is also the room of a body of unknown length. The bytes that zstd makes
+-- do not depend on it: a smaller room only cuts them in more pieces.
+zstdRoom :: Maybe Int -> IO Int
+zstdRoom = \case
+  Nothing -> return most
+  Just whole -> min most . fromIntegral <$> Z.compressBound (fromIntegral whole)
+  where
+    most = fromIntegral Z.cstreamOutSize
 
 -- | Where a buffer of zstd is: how much of the input it read, or of the
 -- output it wrote.

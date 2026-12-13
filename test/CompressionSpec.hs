@@ -1,7 +1,9 @@
 module CompressionSpec (spec) where
 
 import Codec.Compression.Zstd.FFI qualified as Z
-import Control.Exception (bracket)
+import Control.Concurrent (yield)
+import Control.Concurrent.Async (mapConcurrently)
+import Control.Exception (bracket, throwIO)
 import Control.Monad (forM, forM_, unless, when)
 import Data.Bits (shiftL, shiftR, xor)
 import Data.ByteString (ByteString)
@@ -356,6 +358,51 @@ spec = do
           decodes c ps `shouldReturn` True
           readableAtEachFlush c ps `shouldReturn` True
 
+  describe "an answer after another" $ do
+    -- a compressor is kept from one answer to the next: each answer must
+    -- still be its own
+    let asked c = accepting [if c == Zstd then "zstd" else "gzip"]
+        -- an answer written in pieces of 50 bytes, with a pause after each,
+        -- so that the answers of one capability are compressed in turns
+        inTurns body _ respond = respond . Wai.responseStream status200 json $ \write _ ->
+          forM_ (L.toChunks body) $ \p -> write (B.byteString p) >> yield
+        own c app body = do
+          g <- run middleware app (asked c)
+          (outs, ended) <- decode c [b | Wrote b <- g.events]
+          return (codingOf g == Just c && ended && BS.concat outs == L.toStrict body)
+        -- a stream that fails after its first piece, which the flush has
+        -- put through the compressor, as when the client leaves
+        broken _ respond = respond . Wai.responseStream status200 json $ \write flush ->
+          write (B.lazyByteString (jsonOf 5000)) >> flush >> throwIO (userError "the client left")
+    forM_ [Zstd, Gzip] $ \c -> do
+      it ("decodes to its own body after an answer that failed in the middle (" <> show c <> ")") $
+        forM_ [1 .. 8 :: Int] $ \n -> do
+          run middleware broken (asked c) `shouldThrow` anyIOException
+          let body = jsonOf (3000 + n)
+          own c (built status200 json body) body `shouldReturn` True
+      it ("decodes to its own body when 64 are compressed in turns (" <> show c <> ")") $ do
+        let bodies = [jsonOf (1000 + 997 * n) | n <- [1 .. 64]]
+        mapConcurrently (\body -> own c (inTurns body) body) bodies `shouldReturn` replicate 64 True
+
+  describe "a short answer" $ do
+    -- 1,000 answers of 1,093 bytes, as the report of a server's health,
+    -- each from a builder: the bytes allocated for one of them
+    let app _ respond = respond (Wai.responseBuilder status200 json (B.lazyByteString (jsonOf 1093)))
+        allocatedBy c = do
+          start <- allocatedBytes
+          forM_ [1 .. 1000 :: Int] $ \_ -> run middleware app (accepting [if c == Zstd then "zstd" else "gzip"])
+          end <- allocatedBytes
+          return ((end - start) `div` 1000)
+    -- the room that zstd asks for a stream is 132 kB, more than the whole
+    -- of what such an answer takes without it
+    it "takes no room for the output of a long stream (Zstd)" $
+      allocatedBy Zstd >>= (`shouldSatisfy` (< 100000))
+    -- a second buffer of 32 kB for the end of the body, and 32 kB for the
+    -- output of zlib, were each more than this
+    forM_ [Zstd, Gzip] $ \c ->
+      it ("takes memory by its length, a few times its bytes (" <> show c <> ")") $
+        allocatedBy c >>= (`shouldSatisfy` (< 32000))
+
   describe "a long stream" $ do
     -- 64 pieces of 1 MB of random bytes, which neither coding can shrink:
     -- 64 MB of output, which a middleware that held the body would hold
@@ -395,6 +442,7 @@ spec = do
       grows True Zstd >>= (`shouldSatisfy` (> 32000000))
   where
     liveBytes = (.gc.gcdetails_live_bytes) <$> getRTSStats
+    allocatedBytes = (.allocated_bytes) <$> getRTSStats
 
 -- | What the client could read at each flush that reached it.
 readableAtFlushes :: Coding -> [Event] -> IO [ByteString]
