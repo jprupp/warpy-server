@@ -44,6 +44,7 @@ where
 
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Warpy.Request (PathPiece (..))
 
@@ -73,7 +74,7 @@ emptyTrie = Trie [] Map.empty []
 insert :: [PathPiece] -> a -> Trie a -> Trie a
 insert [] x t = t {here = t.here <> [x]}
 insert (Fixed s : rest) x t =
-  t {fixed = Map.alter (Just . insert rest x . maybe emptyTrie id) s t.fixed}
+  t {fixed = Map.alter (Just . insert rest x . fromMaybe emptyTrie) s t.fixed}
 insert (Variable n c ok : rest) x t = t {variables = go t.variables}
   where
     go = \case

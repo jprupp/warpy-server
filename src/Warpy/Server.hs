@@ -113,7 +113,7 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -142,6 +142,7 @@ import Warpy.Request
   ( BodyDoc (..),
     Incoming (..),
     PathPiece (..),
+    Request,
     bodyOf,
     parseRequest,
     pathPieces,
@@ -191,18 +192,14 @@ data Action r
     Socket (r -> Incoming -> Either ParamError (IO (WS.PendingConnection -> IO ())))
 
 -- | What a route is, from its endpoint's description.
-infoOf :: Method -> Text -> [PathPiece] -> RouteInfo
-infoOf m s ps =
+infoOf :: Method -> Text -> Request i a -> RouteInfo
+infoOf m s r =
   RouteInfo
     { method = m,
-      template = "/" <> T.intercalate "/" (map piece ps),
+      template = pathTemplate r,
       summary = s,
-      name = T.intercalate "_" [t | Fixed t <- ps]
+      name = T.intercalate "_" [t | Fixed t <- pathPieces r]
     }
-  where
-    piece = \case
-      Fixed t -> t
-      Variable n _ _ -> "{" <> n <> "}"
 
 -- | A route of an endpoint and its handler, which gets the parsed input.
 serve :: Endpoint i o -> (i -> IO o) -> Route r ()
@@ -233,7 +230,7 @@ serveReplyWith e h = routeOf e (\r inc -> h r <$> parseRequest e.request inc)
 routeOf :: Endpoint i o -> (r -> Incoming -> Either ParamError (IO Outgoing)) -> Route r ()
 routeOf e act =
   Route
-    { info = (infoOf e.method e.summary (pathPieces e.request)) {template = pathTemplate e.request},
+    { info = infoOf e.method e.summary e.request,
       meta = (),
       path = pathPieces e.request,
       accepted = queryNames e.request,
@@ -259,10 +256,6 @@ routeOf e act =
 --   watch <- openWatch req   -- may throw: answered before the upgrade
 --   return (\\ch -> talk watch ch)
 -- @
---
--- One step, the handler given the channel at once, was the first form: it
--- made the server accept every upgrade whose parameters parsed, and left
--- the handler only a close code to say no with.
 serveSocket :: SocketEndpoint i up down -> (i -> IO (Channel down up -> IO ())) -> Route r ()
 serveSocket e h = serveSocketWith e (const h)
 
@@ -270,7 +263,7 @@ serveSocket e h = serveSocketWith e (const h)
 serveSocketWith :: SocketEndpoint i up down -> (r -> i -> IO (Channel down up -> IO ())) -> Route r ()
 serveSocketWith e h =
   Route
-    { info = infoOf methodGet e.summary (pathPieces e.request),
+    { info = infoOf methodGet e.summary e.request,
       meta = (),
       path = pathPieces e.request,
       accepted = queryNames e.request,
@@ -418,10 +411,6 @@ data WrongMethod
 -- it had none: the body is not read. A body of another content type is not
 -- a form whatever it holds; it is the body of a route that takes one, and
 -- not read for a route that takes none.
---
--- Refusing a @GET@ that has a body (400) was the alternative: the RFC
--- allows it, but a client whose library sends an empty body or a form by
--- mistake would be refused for what cannot change its answer.
 formsAsHttpSays :: Method -> Maybe BS.ByteString -> Bool
 formsAsHttpSays m ct = m `notElem` [methodGet, methodHead, methodDelete] && formsInAnyMethod m ct
 
@@ -649,7 +638,7 @@ application s routes
       _ -> []
     queryOf req = textPairs [(utf8 k, utf8 <$> v) | (k, v) <- Wai.queryString req]
     utf8 = TE.decodeUtf8With lenientDecode
-    textPairs kvs = [(k, maybe "" id v) | (k, v) <- kvs]
+    textPairs kvs = [(k, fromMaybe "" v) | (k, v) <- kvs]
 
 -- | Whether a route is a WebSocket endpoint.
 isSocket :: Route r m -> Bool
