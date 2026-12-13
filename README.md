@@ -241,7 +241,7 @@ answers are short or compressed already.
 
 Version 0.1.0, released with warpy under the same version. It is not on
 Hackage yet, so `stack.yaml` takes warpy from a commit of its repository. It
-serves the HTTP API of [haskoin-store](https://github.com/haskoin/haskoin-store)
+serves the HTTP API of [haskoin-store](https://github.com/jprupp/haskoin-store)
 unchanged on the wire.
 
 ## Building and testing

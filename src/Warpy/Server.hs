@@ -396,7 +396,7 @@ data WrongMethod
     -- 15.5.6): the path exists, and does not take this method
     NotAllowed405
   | -- | the API's 'notFound', as if the path did not exist: for an API that
-    -- has always answered so, and must go on
+    -- has always answered so, and must go on doing so
     NotFound404
   deriving stock (Eq, Show)
 
