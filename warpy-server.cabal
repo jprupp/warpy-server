@@ -108,7 +108,7 @@ test-suite spec
   build-tool-depends:
       hspec-discover:hspec-discover
   build-depends:
-      QuickCheck >=2.14 && <2.17
+      QuickCheck >=2.14 && <2.18
     , aeson ==2.2.*
     , async ==2.2.*
     , base >=4.20 && <5
