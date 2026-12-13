@@ -226,22 +226,24 @@ instance Arbitrary ListItems where
 -- same under @POST@ with a form: defaults that the documentation shows, a
 -- limit whose maximum the server sets when it starts, a list split on
 -- pipes or commas.
-listItems :: Limits -> Endpoint ListItems [Item]
+listItems :: Limits -> Endpoint ListItems (Stream Item)
 listItems lim =
   alsoPost
     . errorsAt [status400]
     . documentError toyErrors "Too busy to list items now." Busy
     . tagged ["Items"]
-    $ get "Items, a page at a time" request (jsonListStrict itemJson)
+    $ get "Items, a page at a time" request (jsonList itemJson)
   where
     request =
       ListItems
         <$ segment "items"
-        <*> doc "Only items with one of these tags" (defaulted "tags" [] tagList (.tags))
+        -- an example of a parameter whose default is empty, which the file
+        -- does not show, and of one whose default wins on the page
+        <*> doc "Only items with one of these tags" (defaulted "tags" [] tags (.tags))
         <*> defaulted "order" Ascending orderCodec (.order)
-        <*> doc "How many items, at most" (defaulted "limit" 100 limitCodec (.limit))
+        <*> doc "How many items, at most" (defaulted "limit" 100 (withCodecExamples [10] limitCodec) (.limit))
         <*> defaulted "offset" 0 (bounded "Word32") (.offset)
-    tagList = separatedOrEmpty "|," textCodec
+    tags = withCodecExamples [["light"]] (separatedOrEmpty "|," textCodec)
     orderCodec = enumCodec "Order" [("ascending", Ascending), ("descending", Descending)] $ \case
       Ascending -> "ascending"
       Descending -> "descending"
@@ -301,7 +303,7 @@ numbers =
 -- @\/events@ streams what happens, for as long as the client reads.
 ticks :: Endpoint () (Stream Number)
 ticks =
-  tagged ["Numbers"] . exampleAnswers [streamOf [Number 1 1, Number 2 4]] $
+  tagged ["Numbers"] . exampleAnswers [InHand [Number 1 1, Number 2 4]] $
     get "Numbers as they come" (segment "ticks") (jsonLines numberJson)
 
 -- | The errors of the toy API, in the JSON of haskoin-store's.

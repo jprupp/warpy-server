@@ -52,7 +52,7 @@ routes net st =
     serve (listItems limits) $ \q -> do
       if q.offset > limits.maxOffset
         then throwIO (UserError ("offset exceeded: " <> tshow q.offset <> " > " <> tshow limits.maxOffset))
-        else return [Item (ItemId (q.offset + i)) "item" q.tags Nothing | i <- [0 .. min 3 q.limit - 1]],
+        else return (stream [return [Item (ItemId (q.offset + i)) "item" q.tags Nothing | i <- [0 .. min 3 q.limit - 1]]]),
     serve postNote $ \note -> do
       new <- atomicModifyIORef' st.notes $ \m -> (Map.insert note () m, Map.notMember note m)
       return (new, hex.render note),
