@@ -41,16 +41,6 @@
 -- a file at the root, @..\/@ for one under @\/docs\/@). A reader resolves
 -- it against the address it read the file from, so "try it out" reaches
 -- the API wherever a proxy mounts it.
---
--- = Why Swagger UI
---
--- It reads OpenAPI 3.1 and lets a reader try each endpoint from the page,
--- which is what the users of haskoin-store have had at @\/@ for years. Its
--- bundle is 1.8 MB, which is why it is in the server package and not in the
--- one that clients compile. Redoc and Scalar show a file as well and look
--- better, but Redoc cannot send a request, and Scalar's bundle is larger;
--- a viewer of warpy's own would be smaller, but would be a project of its
--- own to keep. DESIGN.md, section 8, says more.
 module Warpy.Docs
   ( DocsPaths (..),
     docsUnder,

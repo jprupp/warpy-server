@@ -93,9 +93,7 @@
 -- time. When the application flushes its stream, the compressor flushes
 -- what it holds too, and the client can read everything written so far:
 -- a stream of events or a list sent in pieces still leaves piece by
--- piece. A flush costs a few bytes: 64 MB sent in 128 pieces, each
--- flushed, came out 3 bytes longer than sent whole with zstd, and 2 kB
--- longer with gzip.
+-- piece. A flush costs a few bytes.
 --
 -- = The levels
 --
@@ -112,16 +110,6 @@
 -- gzip stays at level 1, which wai-extra's gzip middleware uses for a
 -- stream too: the clients that read only gzip get the bytes they got
 -- before. Level 6 saves 2 to 5 per cent for 50 to 70 per cent more time.
---
--- = Why not wai-extra's gzip
---
--- wai-extra has a gzip middleware, and a server could put it behind a
--- negotiation of its own. It was not reused: gzip and zstd would then
--- follow two sets of rules (wai-extra compresses a builder of any size,
--- answers of 204 and 304, and adds @Vary@ only for a client that reads
--- gzip), and the gzip of this module is a dozen lines over the same
--- streaming code as zstd, with zlib through streaming-commons, which Warp
--- already depends on.
 module Warpy.Compression
   ( -- * The middleware
     compressing,
