@@ -133,9 +133,11 @@ import Data.Maybe (isJust, mapMaybe)
 import Data.Ord (Down (..))
 import Data.Streaming.ByteString.Builder (allNewBuffersStrategy, newBuilderRecv)
 import Data.Streaming.Zlib qualified as Zlib
+import Data.Streaming.Zlib.Lowlevel qualified as ZL
 import Data.Text (Text)
 import Data.Text qualified as T
 import Foreign.C.Types (CInt (..), CSize)
+import Foreign.ForeignPtr (ForeignPtr, finalizeForeignPtr, newForeignPtr, withForeignPtr)
 import Foreign.Marshal.Alloc (alloca, allocaBytes)
 import Foreign.Ptr (Ptr, castPtr, nullPtr)
 import Foreign.Storable (peek, poke)
@@ -430,18 +432,28 @@ data Encoder = Encoder
 -- held 120 MB more than it used. A body of 1 kB gets 1.2 kB.
 withEncoder :: Coding -> Int -> Maybe Int -> (ByteString -> IO ()) -> (Encoder -> IO a) -> IO a
 withEncoder c lvl whole out act = case c of
-  Gzip -> do
-    d <- Zlib.initDeflate lvl (Zlib.WindowBits 31)
-    let drain popper =
-          popper >>= \case
-            Zlib.PRDone -> return ()
-            Zlib.PRNext bytes -> out bytes >> drain popper
-            Zlib.PRError e -> throwIO e
-    act $
-      sliced
-        (\bytes -> Zlib.feedDeflate d bytes >>= drain)
-        (drain (Zlib.flushDeflate d))
-        (drain (Zlib.finishDeflate d))
+  Gzip ->
+    bracket (newDeflate lvl) finalizeForeignPtr $ \held -> withForeignPtr held $ \zs ->
+      allocaBytes gzipSize $ \obuf -> do
+        let emptyOut = ZL.c_set_avail_out zs obuf (fromIntegral gzipSize)
+            -- one call of zlib, and how many bytes the room holds after it;
+            -- zlib says Z_BUF_ERROR when a call had nothing to do
+            made call = do
+              r <- call zs
+              when (r < 0 && r /= zBufError) (throwIO (Zlib.ZlibException (fromIntegral r)))
+              left <- ZL.c_get_avail_out zs
+              return (gzipSize - fromIntegral left)
+            emit n = BS.packCStringLen (obuf, n) >>= out >> emptyOut
+            -- what zlib makes of a piece stays in the room until it is
+            -- full, and zlib has read the whole piece when it is not
+            feedG bytes = BU.unsafeUseAsCStringLen bytes $ \(p, n) -> do
+              ZL.c_set_avail_in zs p (fromIntegral n)
+              let go = made ZL.c_call_deflate_noflush >>= \n' -> when (n' == gzipSize) (emit n' >> go)
+              go
+            -- flush or end: until a call leaves nothing in the room
+            drainG call = made call >>= \n -> when (n > 0) (emit n >> drainG call)
+        emptyOut
+        act (sliced feedG (drainG ZL.c_call_deflate_flush) (drainG ZL.c_call_deflate_finish))
   Zstd -> do
     outSize <- zstdRoom whole
     bracket takeStream giveStream $ \cs ->
@@ -468,6 +480,7 @@ withEncoder c lvl whole out act = case c of
               when (left > 0) (drainWith name step)
         act (sliced feedZ (drainWith "ZSTD_flushStream" Z.flushStream) (drainWith "ZSTD_endStream" Z.endStream))
   where
+    gzipSize = gzipRoom whole
     checked name call = do
       r <- call
       when (Z.isError r) (ioError (userError (name <> ": " <> Z.getErrorName r)))
@@ -476,6 +489,36 @@ withEncoder c lvl whole out act = case c of
     slices bytes
       | BS.null bytes = []
       | otherwise = let (a, b) = BS.splitAt 65536 bytes in a : slices b
+
+-- | A compressor of gzip (zlib with the window of 32 kB and the header of
+-- gzip) at a level, which the caller frees with 'finalizeForeignPtr' when
+-- its answer ends.
+--
+-- 'Zlib.initDeflate' of streaming-commons was used before. It leaves the
+-- 270 kB of zlib to a finalizer, which runs after a collection that finds
+-- the compressor dead: a server of short answers held 30 MB of dead
+-- compressors, and 2 GB under the collector that does not move, which
+-- runs finalizers late. It also takes 32 kB of pinned memory for the
+-- output of each answer, whatever its length. So the calls of zlib are
+-- made here, through the low level of the same package.
+newDeflate :: Int -> IO (ForeignPtr ZL.ZStreamStruct)
+newDeflate lvl = do
+  zs <- ZL.zstreamNew
+  ZL.deflateInit2 zs lvl (Zlib.WindowBits 31) 8 ZL.StrategyDefault
+  newForeignPtr ZL.c_free_z_stream_deflate zs
+
+-- | The room for what zlib gives at a time, in bytes: a little more than
+-- the body when its length is known, since a body that does not compress
+-- comes out longer by a few bytes, and never more than 32 kB, which is
+-- also the room of a body of unknown length. The bytes that zlib makes do
+-- not depend on it: a room that fills is sent and filled again.
+gzipRoom :: Maybe Int -> Int
+gzipRoom = maybe BE.defaultChunkSize (\whole -> min BE.defaultChunkSize (whole + whole `div` 16 + 64))
+
+-- | The answer of zlib to a call that had nothing to read and nothing
+-- more to write, @Z_BUF_ERROR@: not a failure.
+zBufError :: CInt
+zBufError = -5
 
 -- | The compressors of zstd that wait for their next answer: one place
 -- for each capability of the runtime when the first answer is compressed,
