@@ -1,7 +1,9 @@
 module CompressionSpec (spec) where
 
 import Codec.Compression.Zstd.FFI qualified as Z
-import Control.Exception (bracket)
+import Control.Concurrent (yield)
+import Control.Concurrent.Async (mapConcurrently)
+import Control.Exception (bracket, throwIO)
 import Control.Monad (forM, forM_, unless, when)
 import Data.Bits (shiftL, shiftR, xor)
 import Data.ByteString (ByteString)
@@ -355,6 +357,32 @@ spec = do
         forM_ edges $ \ps -> do
           decodes c ps `shouldReturn` True
           readableAtEachFlush c ps `shouldReturn` True
+
+  describe "an answer after another" $ do
+    -- a compressor is kept from one answer to the next: each answer must
+    -- still be its own
+    let asked c = accepting [if c == Zstd then "zstd" else "gzip"]
+        -- an answer written in pieces of 50 bytes, with a pause after each,
+        -- so that the answers of one capability are compressed in turns
+        inTurns body _ respond = respond . Wai.responseStream status200 json $ \write _ ->
+          forM_ (L.toChunks body) $ \p -> write (B.byteString p) >> yield
+        own c app body = do
+          g <- run middleware app (asked c)
+          (outs, ended) <- decode c [b | Wrote b <- g.events]
+          return (codingOf g == Just c && ended && BS.concat outs == L.toStrict body)
+        -- a stream that fails after its first piece, which the flush has
+        -- put through the compressor, as when the client leaves
+        broken _ respond = respond . Wai.responseStream status200 json $ \write flush ->
+          write (B.lazyByteString (jsonOf 5000)) >> flush >> throwIO (userError "the client left")
+    forM_ [Zstd, Gzip] $ \c -> do
+      it ("decodes to its own body after an answer that failed in the middle (" <> show c <> ")") $
+        forM_ [1 .. 8 :: Int] $ \n -> do
+          run middleware broken (asked c) `shouldThrow` anyIOException
+          let body = jsonOf (3000 + n)
+          own c (built status200 json body) body `shouldReturn` True
+      it ("decodes to its own body when 64 are compressed in turns (" <> show c <> ")") $ do
+        let bodies = [jsonOf (1000 + 997 * n) | n <- [1 .. 64]]
+        mapConcurrently (\body -> own c (inTurns body) body) bodies `shouldReturn` replicate 64 True
 
   describe "a short answer" $ do
     -- 1,000 answers of 1,093 bytes, as the report of a server's health,

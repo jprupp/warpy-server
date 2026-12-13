@@ -88,7 +88,8 @@
 -- whole: the memory of an answer is that of its compressor, whatever the
 -- length of the answer. At the default levels that is 1.4 MB for zstd
 -- and about 270 kB for gzip, for each answer being compressed at the
--- time. When the application flushes its stream, the compressor flushes
+-- time; a compressor of zstd is then kept for the next answer, one for
+-- each capability of the runtime. When the application flushes its stream, the compressor flushes
 -- what it holds too, and the client can read everything written so far:
 -- a stream of events or a list sent in pieces still leaves piece by
 -- piece. A flush costs a few bytes.
@@ -113,8 +114,9 @@ module Warpy.Compression
 where
 
 import Codec.Compression.Zstd.FFI qualified as Z
+import Control.Concurrent (getNumCapabilities, myThreadId, threadCapability)
 import Control.Exception (bracket, throwIO)
-import Control.Monad (unless, when)
+import Control.Monad (replicateM, unless, void, when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
@@ -123,7 +125,9 @@ import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.ByteString.Unsafe qualified as BU
 import Data.Char (isSpace, toLower)
-import Data.IORef (atomicModifyIORef', newIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef)
+import Data.IntMap.Strict (IntMap)
+import Data.IntMap.Strict qualified as IntMap
 import Data.List (sortOn)
 import Data.Maybe (isJust, mapMaybe)
 import Data.Ord (Down (..))
@@ -133,8 +137,9 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Foreign.C.Types (CInt (..), CSize)
 import Foreign.Marshal.Alloc (alloca, allocaBytes)
-import Foreign.Ptr (castPtr, nullPtr)
+import Foreign.Ptr (Ptr, castPtr, nullPtr)
 import Foreign.Storable (peek, poke)
+import GHC.IORef (atomicSwapIORef)
 import Network.HTTP.Types
   ( ResponseHeaders,
     Status,
@@ -149,6 +154,7 @@ import Network.HTTP.Types
   )
 import Network.Wai qualified as Wai
 import Network.Wai.Internal qualified as WaiI
+import System.IO.Unsafe (unsafePerformIO)
 
 -- | The settings of the compression: the level of each coding, and which
 -- requests are left alone.
@@ -438,7 +444,7 @@ withEncoder c lvl whole out act = case c of
         (drain (Zlib.finishDeflate d))
   Zstd -> do
     outSize <- zstdRoom whole
-    bracket newStream Z.freeCStream $ \cs ->
+    bracket takeStream giveStream $ \cs ->
       allocaBytes outSize $ \obuf -> alloca $ \outB -> alloca $ \inB -> do
         _ <- checked "ZSTD_initCStream" (Z.initCStream cs (fromIntegral lvl))
         let emptyOut = poke outB (Z.Buffer obuf (fromIntegral outSize) 0) :: IO ()
@@ -462,10 +468,6 @@ withEncoder c lvl whole out act = case c of
               when (left > 0) (drainWith name step)
         act (sliced feedZ (drainWith "ZSTD_flushStream" Z.flushStream) (drainWith "ZSTD_endStream" Z.endStream))
   where
-    newStream = do
-      cs <- Z.createCStream
-      when (cs == nullPtr) (ioError (userError "zstd: no memory for a compressor"))
-      return cs
     checked name call = do
       r <- call
       when (Z.isError r) (ioError (userError (name <> ": " <> Z.getErrorName r)))
@@ -474,6 +476,53 @@ withEncoder c lvl whole out act = case c of
     slices bytes
       | BS.null bytes = []
       | otherwise = let (a, b) = BS.splitAt 65536 bytes in a : slices b
+
+-- | The compressors of zstd that wait for their next answer: one place
+-- for each capability of the runtime when the first answer is compressed,
+-- empty (a null pointer) until a compressor is put back there.
+--
+-- A compressor of level 1 is 1.4 MB of tables, and to make one and free
+-- it for each answer took 1.5 of the 4.2 microseconds of an answer of
+-- 1 kB. A compressor that has ended an answer starts the next with
+-- @ZSTD_initCStream@, which makes the same bytes as a new one. The price
+-- is the memory of one compressor for each capability, kept as long as
+-- the program runs. A place for each capability, and not one list for
+-- all, so that the capabilities do not wait for each other; the places
+-- are of the program and not of a middleware, because 'compressing' is
+-- pure and has nowhere to make them.
+idleStreams :: IntMap (IORef (Ptr Z.CStream))
+idleStreams = unsafePerformIO $ do
+  places <- getNumCapabilities
+  IntMap.fromList . zip [0 ..] <$> replicateM places (newIORef nullPtr)
+{-# NOINLINE idleStreams #-}
+
+-- | The place of the capability that runs this thread. The thread may
+-- move to another capability before it puts its compressor back: it
+-- then goes to the place of that one, which is as good.
+idlePlace :: IO (IORef (Ptr Z.CStream))
+idlePlace = do
+  (capability, _) <- myThreadId >>= threadCapability
+  return (idleStreams IntMap.! (capability `mod` IntMap.size idleStreams))
+
+-- | The compressor that waits in the place of this capability, or a new
+-- one when the place is empty.
+takeStream :: IO (Ptr Z.CStream)
+takeStream = do
+  kept <- idlePlace >>= (`atomicSwapIORef` nullPtr)
+  if kept /= nullPtr
+    then return kept
+    else do
+      cs <- Z.createCStream
+      when (cs == nullPtr) (ioError (userError "zstd: no memory for a compressor"))
+      return cs
+
+-- | Put a compressor back for the next answer, whatever happened to this
+-- one: @ZSTD_initCStream@ starts a new frame from any state. The
+-- compressor that another thread put in the place meanwhile is freed.
+giveStream :: Ptr Z.CStream -> IO ()
+giveStream cs = do
+  other <- idlePlace >>= (`atomicSwapIORef` cs)
+  when (other /= nullPtr) (void (Z.freeCStream other))
 
 -- | The room for what zstd gives at a time, in bytes: the most that a
 -- body of this length can compress to, so that one call takes the whole
