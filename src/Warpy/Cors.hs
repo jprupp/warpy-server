@@ -6,14 +6,14 @@
 -- Stability   : experimental
 -- Portability : POSIX
 --
--- Cross-origin requests for a public API, as haskoin-store answers them: any
--- origin may read every answer, and a preflight @OPTIONS@ is answered at once
--- for any path, with the methods and headers that the API takes.
+-- Cross-origin requests for a public API: any origin may read every answer,
+-- and a preflight @OPTIONS@ is answered at once for any path, with the
+-- methods and headers that the API takes.
 --
--- These are WAI middlewares, which wrap the application of
--- 'Warpy.Server.application', and not part of the router: a preflight is
--- about the server, not about an endpoint, and an API that is not public
--- leaves them out. A finer policy, by origin or by route, is the
+-- These are WAI middlewares that wrap the application of
+-- 'Warpy.Server.application'. They are not part of the router, because a
+-- preflight is about the server, not about an endpoint. An API that is not
+-- public leaves them out. A finer policy, by origin or by route, is the
 -- application's: a middleware of its own, or the package wai-cors.
 module Warpy.Cors
   ( anyOrigin,
@@ -34,7 +34,7 @@ anyOrigin = Wai.modifyResponse (Wai.mapResponseHeaders (("Access-Control-Allow-O
 -- | Answer every @OPTIONS@ request with 204, the methods given, the request
 -- headers given, and how many seconds a browser may keep the answer.
 --
--- haskoin-store:
+-- For example:
 --
 -- > preflight ["GET", "HEAD", "POST", "DELETE", "OPTIONS"] ["Accept", "Content-Type"] 86400
 preflight :: [Method] -> [ByteString] -> Int -> Wai.Middleware

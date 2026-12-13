@@ -9,16 +9,14 @@
 -- Compression of the answers of a server, with zstd or gzip, for the
 -- clients that say they read it.
 --
--- JSON shrinks two to five times when compressed, and a server that
--- sends long answers spends less time sending them. But gzip, the coding
--- that every client reads, is slow: on an answer of 64 MB of JSON it
--- costs more time than sending the bytes it saves over a fast network.
--- zstd makes most answers smaller than gzip does, for less than half of
--- its CPU time, and curl, Chrome and Firefox read it. This middleware gives
--- zstd to the clients that read it, gzip to the others that read that,
--- and leaves the answer as it is for the rest. Use it in front of any
--- server of JSON or text; leave it out for a server whose answers are
--- small or compressed already, or when a proxy in front compresses.
+-- JSON shrinks two to five times when compressed. gzip, the coding that
+-- every client reads, is slow: on a long answer it can cost more time than
+-- sending the bytes it saves. zstd makes most answers smaller than gzip
+-- does, in less than half of its CPU time, and curl, Chrome and Firefox
+-- read it. This middleware gives zstd to a client that reads it, gzip to a
+-- client that reads only that, and the answer as it is to the rest. Use it
+-- in front of any server of JSON or text. Leave it out when the answers are
+-- short or compressed already, or when a proxy in front compresses.
 --
 -- @
 -- main = case (compressing defaultCompression, application settings routes) of
@@ -97,9 +95,9 @@
 --
 -- = The levels
 --
--- The defaults are zstd level 1 and gzip level 1. gzip stays at level 1,
--- which wai-extra's gzip middleware uses for a stream too. @bench\/Compression.hs@
--- measures other levels on answers of your own.
+-- The defaults are zstd level 1 and gzip level 1 (the level that wai-extra's
+-- gzip middleware uses for a stream too). @bench\/Compression.hs@ measures
+-- other levels on answers of your own.
 module Warpy.Compression
   ( -- * The middleware
     compressing,
@@ -155,12 +153,12 @@ import Network.Wai.Internal qualified as WaiI
 -- | The settings of the compression: the level of each coding, and which
 -- requests are left alone.
 data Compression = Compression
-  { -- | The level of zstd: 1 by default. From -131072 to 19, but not 0:
-    -- the negative levels are faster and compress less, the higher ones
-    -- slower and hungrier for less and less (the module's header says by
-    -- how much). RFC 9659 keeps the window of zstd in HTTP to 8 MB, which
-    -- the levels above 19 pass, so they are refused; 0 means zstd's
-    -- default, 3, and is refused so that a reader sees the level used.
+  { -- | The level of zstd: 1 by default. From -131072 to 19, but not 0. The
+    -- negative levels are faster and compress less; the higher ones are
+    -- slower and gain less and less. Levels above 19 are refused, because
+    -- they pass the 8 MB window that RFC 9659 allows zstd in HTTP. 0 is
+    -- refused too: it means zstd's default, 3, and a reader should see the
+    -- level that runs.
     zstdLevel :: Int,
     -- | The level of gzip, from 1 to 9: 1 by default.
     gzipLevel :: Int,
@@ -168,8 +166,8 @@ data Compression = Compression
     -- stream that the client reads with a tool that does not decompress,
     -- or answers that are compressed already. None by default.
     --
-    -- haskoin-store exempts its stream of events, whose clients
-    -- read plain lines:
+    -- For example, to exempt a stream of events whose clients read plain
+    -- lines:
     --
     -- > defaultCompression {exempt = \req -> Wai.pathInfo req == ["events"]}
     exempt :: Wai.Request -> Bool

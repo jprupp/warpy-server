@@ -7,7 +7,7 @@
 -- Portability : POSIX
 --
 -- The server of an API: routes made of endpoint values and handlers in
--- 'IO', made into a WAI application that Warp runs.
+-- 'IO', turned into a WAI application that Warp runs.
 --
 -- @
 -- routes :: State -> [Route () ()]
@@ -23,49 +23,49 @@
 --
 -- = What happens to a request
 --
--- 1. The documentation site answers its paths ("Warpy.Docs").
--- 2. The router finds the route of the path and method
---    ("Warpy.Server.Router"). None: the error that the setting 'fallback'
---    gives, if it gives one; otherwise the API's error 'notFound', or, when
---    the path has routes of other methods, the API's error
---    'methodNotAllowed', status 405, with the header @Allow@ (unless the
---    settings say 'NotFound404'). @HEAD@ is answered as @GET@, without the
---    body. A capture that does not parse is no match, unless the settings
---    say 'RefusedByRoute' ('badCapture').
--- 3. If the settings say so ('readBodyFirst'), the body is read now, within
---    the limit of the route, and a longer one is refused before anything
---    else; and the parameters that the route does not take are refused
---    ('ParamError' 'Unknown'). A body is a form of parameters when its
---    content type says so and the setting 'readsForm' takes it.
--- 4. The application's 'around' runs, with the route's metadata, what the
---    route is, and the raw request: it may answer at once (a full server
---    answers 429 without parsing anything), or time and log the rest, and
+-- 1. The documentation site answers its own paths ("Warpy.Docs").
+-- 2. The router finds the route for the path and method
+--    ("Warpy.Server.Router"). If there is none, the answer is, in order:
+--    the error of the setting 'fallback', if there is one; the API's
+--    'methodNotAllowed' (status 405 with an @Allow@ header), if the path has
+--    routes of other methods and the setting 'wrongMethod' is not
+--    'NotFound404'; otherwise the API's 'notFound'. @HEAD@ is answered as
+--    @GET@, without the body. A capture that does not parse is no match,
+--    unless the setting 'badCapture' is 'RefusedByRoute'.
+-- 3. If 'readBodyFirst' is set, the server now reads the body, within the
+--    route's limit, and refuses a longer one. It also refuses the
+--    parameters that the route does not take ('ParamError' 'Unknown'). A
+--    body is a form of parameters when its content type says so and
+--    'readsForm' takes it.
+-- 4. The application's 'around' runs. It gets the route's metadata, what the
+--    route is, and the raw request. It may answer at once (a full server
+--    answers 429 without parsing anything), or time and log the rest. It
 --    gives the handler its context @r@, and the server the function that
 --    answers ('observing' tells it what was sent).
--- 5. The request is parsed by the endpoint's description; an error is the
---    API's error 'param'. The handler runs; what it throws is answered by
---    the API's codec of errors.
+-- 5. The endpoint parses the request; a failure is the API's error 'param'.
+--    The handler runs, and the API answers what it throws.
 --
 -- = A handler's failure
 --
--- A handler stops with an error of the API by throwing it ('throwIO') as
--- an exception that the API's 'caught' recognises: the server answers it
--- with the API's 'encode', its status and its JSON. Any other exception,
--- an 'error' or a failed pattern included, is given to the API's
--- 'internal', which logs it as the application likes and gives the error
--- to answer, a 500 as a rule. An asynchronous exception (a timeout, the
--- thread killed) is never answered: it goes on, to Warp.
+-- A handler stops with an error of the API by throwing it ('throwIO') as an
+-- exception that the API's 'caught' recognises. The server answers it with
+-- the API's 'encode': its status and JSON. Any other exception, an 'error'
+-- or a failed pattern included, goes to the API's 'internal', which logs it
+-- as the application likes and gives the error to answer, a 500 as a rule.
+-- An asynchronous exception (a timeout, a killed thread) is never answered:
+-- it goes on to Warp.
 --
 -- = Context and metadata
 --
 -- A t'Route' @r m@ has a handler that takes a context @r@, which 'around'
 -- makes for each request (a database snapshot, a deadline, a logger), and
 -- metadata @m@ that the application attaches ('withMeta') and 'around'
--- reads: haskoin-store classes each route as light, short or long, and admits it
--- under a limit of its class. warpy knows nothing of either: they are type
--- parameters, read only by the application's own functions. This is the
--- whole of what warpy offers for the cross-cutting work of a server, and it
--- is plain functions: no monad stack, no middleware type of warpy's own.
+-- reads. For example, an application may class each route as light, short or
+-- long, and admit it under a limit for its class. warpy knows nothing of
+-- either: they are type parameters, read only by the application's own
+-- functions. This is all that warpy offers for the cross-cutting work of a
+-- server. It is plain functions, with no monad stack and no middleware type
+-- of its own.
 module Warpy.Server
   ( -- * Routes
     Route (..),
@@ -210,14 +210,13 @@ serve e h = serveWith e (const h)
 serveWith :: Endpoint i o -> (r -> i -> IO o) -> Route r ()
 serveWith e h = routeOf e (\r inc -> (\i -> e.response.send <$> h r i) <$> parseRequest e.request inc)
 
--- | A route whose handler gives the server what to send ('Warpy.Response.Outgoing'): a
--- status, headers, and a body of bytes or of pieces, which it chooses. For
--- an answer whose headers the request decides. The input is still
--- typed and parsed by the endpoint's description; what the handler sends is
--- not held to the endpoint's response by the compiler, which is why 'serve'
--- is the rule and this the exception. A stream needs no such route: an
--- endpoint whose response is a t'Warpy.Stream.Stream' is sent in pieces by
--- 'serve'.
+-- | A route whose handler chooses what to send ('Warpy.Response.Outgoing'):
+-- the status, the headers, and a body of bytes or of pieces. Use it for an
+-- answer whose headers depend on the request. The endpoint still parses the
+-- input, but the compiler does not check what the handler sends against the
+-- endpoint's response, so 'serve' is the rule and this the exception. A
+-- stream needs no such route: 'serve' sends an endpoint whose response is a
+-- t'Warpy.Stream.Stream' in pieces.
 serveReply :: Endpoint i o -> (i -> IO Outgoing) -> Route r ()
 serveReply e h = serveReplyWith e (const h)
 
@@ -242,13 +241,13 @@ routeOf e act =
       action = Http act
     }
 
--- | A route of a WebSocket endpoint. Its handler runs in two steps: first,
+-- | A route of a WebSocket endpoint. Its handler runs in two steps. First,
 -- before the connection is upgraded, it gets the parsed input and may
--- refuse it by throwing an error of the API, which is answered with its
--- status and body like any other (a client asking for something that does
--- not exist gets a 404, not a socket that closes at once); then what it
--- gives talks through a channel that sends @down@ and receives @up@, and
--- the connection closes when it returns.
+-- refuse it by throwing an error of the API, which is answered like any
+-- other (a client that asks for something that does not exist gets a 404,
+-- not a socket that closes at once). Then the function that it returns
+-- talks through a channel that sends @down@ and receives @up@, and the
+-- connection closes when that function returns.
 --
 -- @
 -- serveSocket events $ \\req -> do
@@ -284,16 +283,16 @@ withMeta :: m -> Route r a -> Route r m
 withMeta m r = Route r.info m r.path r.accepted r.bodyLimit r.alsoPosted r.bodies r.described r.action
 
 -- | What the application does around every request that a route takes,
--- before its parameters are parsed: given the route's metadata, what the
+-- before its parameters are parsed. It gets the route's metadata, what the
 -- route is, the raw request, the function that answers it, and the rest of
--- the work, which takes the context of the handler and the function that
--- the server answers with. It answers once: by running the rest, or by
--- answering itself.
+-- the work. The rest takes the handler's context and the function that the
+-- server answers with. The application answers once: by running the rest,
+-- or by answering itself.
 --
--- The rest takes a function that answers so that the application sees
--- what is answered: @next ctx (observing record respond)@ gives @record@
--- the status and size of the answer once it is sent, for metrics and logs.
--- An application that does not look passes @respond@ on.
+-- To see what is answered, pass the rest a wrapped function:
+-- @next ctx (observing record respond)@ gives @record@ the status and size
+-- of the answer once it is sent, for metrics and logs. An application that
+-- does not look passes @respond@ on.
 type Around r m =
   m ->
   RouteInfo ->
@@ -306,10 +305,10 @@ type Around r m =
 type Respond = Wai.Response -> IO Wai.ResponseReceived
 
 -- | What was sent of an answer: its status, the bytes of its body as the
--- application made it (a @HEAD@ is told the bytes of the @GET@, which
--- Warp does not send), and whether all of it went out. The upgrade of a
--- WebSocket is a 101 of no bytes: what the socket carries after it is not
--- the answer's.
+-- application made it, and whether all of it went out. For a @HEAD@ the
+-- bytes are those of the @GET@, which Warp does not send. The upgrade of a
+-- WebSocket is a 101 of no bytes: what the socket carries after that is not
+-- part of the answer.
 data Sent = Sent
   { status :: !Status,
     bytes :: !Int64,
@@ -317,15 +316,15 @@ data Sent = Sent
   }
   deriving stock (Eq, Show)
 
--- | A function that answers, which tells what it sent once it is sent, or
--- once it fails (with 'whole' false, and the exception thrown on). A
--- streamed answer is counted as it is written, so the count of a stream
--- cut short is what went out.
+-- | A function that answers and tells what it sent once it is sent, or once
+-- it fails (with 'whole' false, and the exception thrown on). A streamed
+-- answer is counted as it is written, so the count of a stream cut short is
+-- what went out.
 --
 -- It costs a copy of each answer: the body is made into bytes to be
--- counted, where Warp would write a builder straight into its buffer. It is
--- the application's choice, in 'around', for the routes it measures;
--- warpy's own work does not measure.
+-- counted, where Warp would write a builder straight into its buffer. The
+-- application chooses in 'around' which routes to measure; warpy does not
+-- measure anything itself.
 observing :: (Sent -> IO ()) -> Respond -> Respond
 observing told respond = \case
   WaiI.ResponseBuilder st hs b -> do
@@ -358,9 +357,9 @@ data Settings e r m = Settings
   { errors :: Errors e,
     around :: Around r m,
     -- | read the body before 'around', and refuse a body that is too long
-    -- and parameters that the route does not take before it, as
-    -- haskoin-store does; otherwise the body is read after 'around', which
-    -- can then refuse a request before reading what it sends
+    -- and parameters that the route does not take before it; otherwise the
+    -- body is read after 'around', which can then refuse a request before
+    -- reading what it sends
     readBodyFirst :: !Bool,
     -- | refuse parameters of the query string, and of a form, that the
     -- route does not take
@@ -375,9 +374,8 @@ data Settings e r m = Settings
     badCapture :: !BadCapture,
     -- | the error that answers a request that no route takes, in place of
     -- the API's 'notFound' and 'methodNotAllowed': 'Nothing' by default.
-    -- A server that answers everything alike while it prepares (a 503 of
-    -- haskoin-store while its database is built) has its own routes, those
-    -- that answer then, and this for the rest
+    -- A server that answers everything alike while it starts up (a 503)
+    -- has the few routes that answer then, and this for the rest
     fallback :: !(Maybe (Wai.Request -> IO e)),
     -- | what the OpenAPI file says of the API
     apiInfo :: !Info,
@@ -402,44 +400,45 @@ data WrongMethod
     NotFound404
   deriving stock (Eq, Show)
 
--- | When a body is a form ('readsForm'): when its content type is
--- @application\/x-www-form-urlencoded@, parameters aside and in any case,
--- and its method is not @GET@, @HEAD@ or @DELETE@, whose content RFC 9110
--- gives no meaning (sections 9.3.1, 9.3.2 and 9.3.5: it "cannot alter the
--- meaning or target of the request"). A @GET@ with a body is answered as if
--- it had none: the body is not read. A body of another content type is not
--- a form whatever it holds; it is the body of a route that takes one, and
--- not read for a route that takes none.
+-- | A body is a form ('readsForm') when its content type is
+-- @application\/x-www-form-urlencoded@ (parameters aside) and its method is
+-- not @GET@, @HEAD@ or @DELETE@. RFC 9110 gives the content of those three
+-- no meaning (sections 9.3.1, 9.3.2 and 9.3.5: it "cannot alter the meaning
+-- or target of the request"), so a @GET@ with a body is answered as if it
+-- had none, and the body is not read. A body of another content type is
+-- never a form: it is the body of a route that takes one, and not read for a
+-- route that takes none.
 formsAsHttpSays :: Method -> Maybe BS.ByteString -> Bool
 formsAsHttpSays m ct = m `notElem` [methodGet, methodHead, methodDelete] && formsInAnyMethod m ct
 
--- | A body is a form in a request of any method whose content type says so:
--- for an API that reads the forms of @GET@s. The content type is compared
--- without its parameters.
+-- | A body is a form in a request of any method, when its content type says
+-- so: for an API that reads the forms of @GET@s. The content type is
+-- compared without its parameters.
 formsInAnyMethod :: Method -> Maybe BS.ByteString -> Bool
 formsInAnyMethod _ = maybe False ((== "application/x-www-form-urlencoded") . mediaType)
 
 -- | What a capture whose codec refuses the segment of a path means.
 data BadCapture
   = -- | no match: the router tries the other routes that may take the
-    -- path, and if none does, the path is not found, as @\/block\/zzz@ is
-    -- in haskoin-store. The path names no resource, so 404 is the answer
+    -- path, and if none does, the path is not found (@\/block\/zzz@ names
+    -- no resource, so the answer is 404)
     NoMatch
   | -- | when no route takes the path with its captures parsed, the first
-    -- whose path has its shape ('lookupShape') takes it, and the segment
-    -- is refused as its parameter, @'Invalid' 'Warpy.Error.InPath'@, which
-    -- the API's 'param' answers as it likes: a 400 that names the
-    -- parameter, or the API's 404. That route's work comes first, as for
-    -- any parameter: its unknown parameters are refused before it, as
-    -- haskoin-store does
+    -- route whose path has its shape ('lookupShape') takes it, and the
+    -- segment is refused as its parameter, @'Invalid' 'Warpy.Error.InPath'@,
+    -- which the API's 'param' answers as it likes: a 400 that names the
+    -- parameter, or the API's 404. That route's own checks come first, as for
+    -- any parameter: its unknown parameters are refused before it
     RefusedByRoute
   deriving stock (Eq, Show)
 
--- | Settings with no work around the handlers, whose context is @()@: the
--- body read before 'around', unknown parameters refused, forms as HTTP says
--- of up to a megabyte, a capture that does not parse no match, a wrong
--- method answered 405, no fallback, and the documentation under
--- @\/docs\/@ ('docsUnder').
+-- | Settings with no work around the handlers (the context is @()@):
+--
+-- * the body is read before 'around', and unknown parameters are refused;
+-- * forms are read as HTTP says ('formsAsHttpSays'), up to a megabyte;
+-- * a capture that does not parse is no match, and a wrong method gets 405;
+-- * there is no fallback, and the documentation is under @\/docs\/@
+--   ('docsUnder').
 defaultSettings :: Info -> Errors e -> Settings e () m
 defaultSettings i errs =
   Settings

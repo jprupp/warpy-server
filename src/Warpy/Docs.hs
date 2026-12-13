@@ -9,11 +9,10 @@
 -- Portability : POSIX
 --
 -- The documentation site of an API: its OpenAPI file, as JSON and YAML, and
--- a page that shows it with Swagger UI, served by the server of the API at
--- paths that the application chooses, a t'DocsPaths': under @\/docs\/@
--- unless the settings say otherwise, or where an older site had them, so
--- that the links to it keep working. haskoin-store keeps its page at @\/@
--- and its YAML at @\/swagger.yaml@:
+-- a page that shows it with Swagger UI. The server of the API serves it at
+-- paths that the application chooses, a t'DocsPaths': under @\/docs\/@ by
+-- default, or where an older site had them, so that the links to it keep
+-- working. For example, a page at @\/@ and a YAML file at @\/swagger.yaml@:
 --
 -- @
 -- DocsPaths {page = [], json = [\"openapi.json\"], yaml = Just [\"swagger.yaml\"], assets = []}
@@ -21,18 +20,18 @@
 --
 -- = Offline, from the package
 --
--- Swagger UI is in the package, in @data\/swagger-ui@, embedded in the
--- library when it is compiled: the page loads nothing from anywhere else,
--- works on a network with no way out, and shows the version that was
--- tested. It is Swagger UI 5.36.0 (Apache-2.0; its licence, its notice and
--- the licences of what its bundle holds are beside it, and go with every
--- copy). The script @scripts\/update-swagger-ui.sh@ replaces it with
--- another version, checked against the hash that npm publishes.
+-- Swagger UI is in the package, in @data\/swagger-ui@, and embedded in the
+-- library when it is compiled. The page loads nothing from anywhere else, so
+-- it works on a network with no way out, and it shows the version that was
+-- tested ('swaggerUiVersion'). Swagger UI is Apache-2.0: its licence, its
+-- notice and the licences of what its bundle holds are beside it, and go
+-- with every copy. The script @scripts\/update-swagger-ui.sh@ replaces it
+-- with another version, checked against the hash that npm publishes.
 --
--- The page loads its files by relative paths, so that it works behind a
--- proxy that serves the API under a prefix, and the assets have the version
--- in their path, so that a browser can keep them for a year
--- (@Cache-Control: immutable@) and never mixes two versions.
+-- The page loads its files by relative paths, so it works behind a proxy
+-- that serves the API under a prefix. The assets have the version in their
+-- path, so a browser can keep them for a year (@Cache-Control: immutable@)
+-- and never mixes two versions.
 --
 -- = Where the requests of the page go
 --

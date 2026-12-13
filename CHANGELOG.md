@@ -15,40 +15,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The server of warpy's endpoints on Warp: a router over a trie of path
   segments, handlers in `IO` (`serve`, and `serveWith` for a handler that
   takes the context of `around`), application metadata on routes
-  (`withMeta`) and a wrapper around every request (`around`, which gives the
-  application the status and size of what is sent through `observing` and
-  `Sent`).
+  (`withMeta`), and a wrapper around every request (`around`, with `observing`
+  and `Sent` to see the status and size of what is sent).
 - Streams sent in pieces, read and encoded ahead, in constant memory: `serve`
   of an endpoint whose response is warpy's `Stream`, streams inside objects
   included, set up before the status through the payload `Prepared`. A stream
   ends where an action says so (`streamUntil`); a stream of JSON lines
-  without end starts before its first event. `serveReply` gives a handler
+  without end starts before its first event. `serveReply` is for a handler
   that chooses the status, headers and body (`Outgoing`).
 - WebSocket endpoints on the same router, whose handler may refuse before the
   upgrade with an error of the API (`serveSocket`, `serveSocketWith`).
 - Errors answered with the headers that the API documents for them
-  (`ErrorHeader`, `errorAnswer`); a wrong method answered 405 with `Allow`,
-  or 404 (`wrongMethod`); `fallback`, the error that answers every request
-  that no route takes; `badCapture = RefusedByRoute`, which refuses a capture
-  that does not parse as a parameter of the route of the path's shape
-  (`lookupShape`) instead of no match; unknown parameters that reach the
-  API's `param` with the names of those the route takes.
+  (`ErrorHeader`, `errorAnswer`). A wrong method is answered 405 with `Allow`,
+  or 404 (`wrongMethod`). `fallback` is the error that answers every request
+  that no route takes. `badCapture = RefusedByRoute` refuses a capture that
+  does not parse as a parameter of the route of the path's shape
+  (`lookupShape`), instead of no match. Unknown parameters reach the API's
+  `param` with the names of those the route takes.
 - Forms of parameters in a body when its content type says so, in the methods
   whose body HTTP gives a meaning (`readsForm`, `formsAsHttpSays`);
   `formsInAnyMethod` reads them in every method.
-- The documentation site: the OpenAPI file as JSON and YAML and a page of
-  Swagger UI 5.36.0, vendored and embedded, at paths that the application
-  chooses (`DocsPaths`).
+- The documentation site: the OpenAPI file as JSON and YAML, and a Swagger UI
+  page, vendored and embedded, at paths that the application chooses
+  (`DocsPaths`).
 - Cross-origin middlewares (`Warpy.Cors`).
 - Compression of answers with zstd or gzip (`Warpy.Compression`): a WAI
-  middleware that reads `Accept-Encoding` by RFC 9110, prefers zstd on a
-  tie, compresses builders and streams as they are sent, in constant memory,
-  with a flush of the application flushing the compressor, and leaves alone
+  middleware that reads `Accept-Encoding` by RFC 9110, prefers zstd on a tie,
+  and compresses builders and streams as they are sent, in constant memory,
+  with a flush of the application flushing the compressor. It leaves alone
   what must not or need not be compressed (`HEAD`, files, raw answers, 1xx,
   204, 206, 304, answers encoded already, types that do not compress, answers
-  under 860 bytes); it adds `Accept-Encoding` to `Vary`. The defaults are zstd
-  level 1 and gzip level 1; `bench/Compression.hs` measures other levels. zstd
-  is built from the C sources that the package zstd carries.
+  under 860 bytes), and adds `Accept-Encoding` to `Vary`. The defaults are
+  zstd level 1 and gzip level 1; `bench/Compression.hs` measures other levels.
+  zstd is built from the C sources that the package zstd carries.
 - Tests: a toy API served over a real socket, warpy's client against it over
   TLS with warp-tls (a test dependency only; fixtures in `test/data`, made by
   `scripts/make-test-certificates.sh`), and a property that runs 10 cases,

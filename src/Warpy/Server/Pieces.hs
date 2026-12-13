@@ -7,7 +7,7 @@
 -- Portability : POSIX
 --
 -- How the server sends a body made of pieces ('Warpy.Response.Pieces' of
--- warpy), in the memory of a few pieces, whatever its length: the long lists
+-- warpy) in the memory of a few pieces, whatever its length: the long lists
 -- of an API (all the transactions of an address), and bytes made in parts (a
 -- raw block).
 --
@@ -17,26 +17,29 @@
 -- pieces by itself ('Warpy.Response.jsonList'), and its route is a plain
 -- 'Warpy.Server.serve'. A 'Warpy.Response.Pieces' is a list of actions, each
 -- of which reads one piece: a page of items of a JSON array, a few lines of
--- JSON, or a part of a body. The server runs the first, in the thread of the
--- request, before it sends the status line, so that an error in it is
--- answered as an error of the API with its status; it then sends the first
--- piece and runs the others as the client takes them. A first action that
--- gives no bytes (a page without items) sends the status at once: a stream
--- of events, whose first may be long in coming, starts so. Once the first
--- piece is read, up to so many of the others are read and encoded ahead, in
--- parallel, as haskoin-store does: the database and the encoder work while
--- the network sends. Each piece is encoded by the thread that reads it, so
--- that the sending thread only copies bytes. An answer of one piece starts
--- no thread.
+-- JSON, or a part of a body.
+--
+-- The server runs the first action in the thread of the request, before it
+-- sends the status line, so that an error in it is answered as an error of
+-- the API with its status. It then sends the first piece and runs the others
+-- as the client takes them. A first action that gives no bytes (a page
+-- without items) sends the status at once, which lets a stream of events
+-- start although its first event may be long in coming.
+--
+-- Once the first piece is read, up to so many of the others are read and
+-- encoded ahead, in parallel: the database and the encoder work while the
+-- network sends. Each piece is encoded by the thread that reads it, so the
+-- sending thread only copies bytes. An answer of one piece starts no
+-- thread.
 --
 -- = The end
 --
 -- The body ends after the last action, or where an action gives 'Nothing'
 -- ('Warpy.Stream.streamUntil'): a paged read that finds its last page
--- short, a stream of events whose source closes. The actions after it are
--- not run, and those already run ahead are cancelled; what comes after the
+-- short, or a stream of events whose source closes. The actions after it are
+-- not run, and those already run ahead are cancelled. What comes after the
 -- pieces (the @]@ of an array) is still written, so the body is whole. A
--- list of actions can then be one without end, @repeat nextPage@.
+-- list of actions can therefore have no end, @repeat nextPage@.
 --
 -- An error after the first piece cannot change a status that is sent: the
 -- server ends the connection, and the client sees a body that ends before

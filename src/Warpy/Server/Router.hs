@@ -13,25 +13,25 @@
 --
 -- * A fixed segment is tried before a capture at the same place, whatever
 --   the order the routes were given in: @\/block\/best@ goes to its own route
---   and not to @\/block\/{hash}@, as haskoin-store answers it.
+--   and not to @\/block\/{hash}@.
 -- * Captures at the same place are tried in the order their routes were
 --   given; captures of the same name and codec share a node.
 -- * A capture whose codec refuses the segment is no match ('lookupPath'):
 --   the router goes on to the next candidate, and if none takes the path,
---   the path is not found. @\/block\/zzz@ is a 404 like any unknown path,
---   as in the store. 'lookupShape' gives the routes whose path has the
---   shape of the request whatever its captures hold, for a server that
---   refuses such a segment as a parameter of its route instead.
--- * Empty segments are dropped, so a trailing slash and a doubled one are
---   the same path as without them, as in the store.
+--   the path is not found. @\/block\/zzz@ is a 404 like any unknown path.
+--   'lookupShape' gives the routes whose path has the shape of the request
+--   whatever its captures hold, for a server that refuses such a segment as
+--   a parameter of its route instead.
+-- * Empty segments are dropped, so a trailing slash or a doubled one makes
+--   no difference.
 --
 -- = The cost
 --
--- A lookup walks the trie once for each segment, a map lookup for the fixed
--- segments and a parse for each capture tried. It backtracks only where a
--- path could be taken by a fixed segment and by a capture, which in a real
--- API is a handful of places. It never compares a path with every route, as
--- a list of patterns would.
+-- A lookup walks the trie once for each segment: a map lookup for a fixed
+-- segment, and a parse for each capture tried. It backtracks only where a
+-- fixed segment and a capture could both take the path, which in a real API
+-- is a handful of places. It never compares a path with every route, as a
+-- list of patterns would.
 module Warpy.Server.Router
   ( Trie,
     emptyTrie,
