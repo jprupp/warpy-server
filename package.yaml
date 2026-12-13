@@ -43,29 +43,29 @@ default-extensions:
   - OverloadedStrings
 dependencies:
   - base >= 4.20 && < 5
-  - aeson >= 2.2
-  - bytestring >= 0.11
-  - text >= 2.0
+  - aeson ^>= 2.2
+  - bytestring >= 0.11 && < 0.13
+  - text >= 2.0 && < 2.2
   # released together: the server reads the descriptions of this version
   - warpy == 0.1.0
 library:
   source-dirs: src
   dependencies:
-    - async >= 2.2
-    - case-insensitive >= 1.2
-    - containers >= 0.6
-    - file-embed >= 0.0.15
-    - http-types >= 0.12.4
-    - network >= 3.1
+    - async ^>= 2.2
+    - case-insensitive ^>= 1.2
+    - containers >= 0.6 && < 0.8
+    - file-embed ^>= 0.0.15
+    - http-types ^>= 0.12.4
+    - network >= 3.1 && < 3.3
     # zlib's gzip as a stream (Data.Streaming.Zlib), which warp uses too
-    - streaming-commons >= 0.2.2
-    - wai >= 3.2.4
-    - warp >= 3.4
-    - wai-websockets >= 3.0.1
-    - websockets >= 0.13
+    - streaming-commons ^>= 0.2.2
+    - wai ^>= 3.2.4
+    - warp ^>= 3.4
+    - wai-websockets ^>= 3.0.1
+    - websockets ^>= 0.13
     # zstd, compiled from the copy of the C library that the package
     # carries (its flag standalone, on by default): nothing to install
-    - zstd >= 0.1.3
+    - zstd ^>= 0.1.3
 tests:
   spec:
     main: Spec.hs
@@ -77,27 +77,27 @@ tests:
     dependencies:
       - warpy-server
       - warpy
-      - aeson
-      - async
-      - containers
-      - directory
-      - hspec >= 2.11
+      - aeson ^>= 2.2
+      - async ^>= 2.2
+      - containers >= 0.6 && < 0.8
+      - directory ^>= 1.3
+      - hspec ^>= 2.11
       # modifyConfig, with which test/SpecHook.hs sets the cases of a property
-      - hspec-core >= 2.11
-      - http-client
-      - http-types
-      - network
-      - QuickCheck >= 2.14
+      - hspec-core ^>= 2.11
+      - http-client ^>= 0.7.17
+      - http-types ^>= 0.12.4
+      - network >= 3.1 && < 3.3
+      - QuickCheck >= 2.14 && < 2.17
       # the decoders that read what the compression made, piece by piece
-      - streaming-commons
-      - wai
-      - warp >= 3.4
+      - streaming-commons ^>= 0.2.2
+      - wai ^>= 3.2.4
+      - warp ^>= 3.4
       # a server of TLS for the tests of the client over TLS, with the
       # certificates of test/data; the library leaves TLS to the application
-      - warp-tls >= 3.4
-      - websockets
-      - yaml >= 0.11
-      - zstd
+      - warp-tls ^>= 3.4
+      - websockets ^>= 0.13
+      - yaml ^>= 0.11
+      - zstd ^>= 0.1.3
 benchmarks:
   # The cost of each coding and level of Warpy.Compression on files of
   # JSON: stack bench --ba 'FILE ...' (README, Compression)
@@ -107,7 +107,7 @@ benchmarks:
     ghc-options: -rtsopts
     dependencies:
       - warpy-server
-      - http-types
-      - wai
+      - http-types ^>= 0.12.4
+      - wai ^>= 3.2.4
       # its gzip middleware, for comparison
-      - wai-extra
+      - wai-extra ^>= 3.1

@@ -12,6 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Upper bounds on every dependency (the next major version above what the
+  Stack snapshot and the Nix pin build with).
 - The server of warpy's endpoints on Warp: a router over a trie of path
   segments, handlers in `IO` (`serve`, and `serveWith` for a handler that
   takes the context of `around`), application metadata on routes
