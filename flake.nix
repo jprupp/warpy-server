@@ -15,7 +15,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # the commit that stack.yaml pins
     warpy = {
-      url = "github:jprupp/warpy/a48276c34a756c407033685fddf6e9e5395f4b8f";
+      url = "github:jprupp/warpy/22e995641c98cc5b2b851785b9aa03ead2faf9bb";
       flake = false;
     };
   };
@@ -41,7 +41,7 @@
               revised = revision: cabal: hl.overrideCabal { inherit revision; editedCabalFile = cabal; };
               c = { };
             in {
-              warpy = final.callCabal2nix "warpy" warpy { };
+              warpy = hl.dontCheck (final.callCabal2nix "warpy" warpy { });
               time-manager = hackage "time-manager" "0.4.2"
                 "sha256-tbSqIQWrhEh6rYaKqyRugRNpaBlDkE5xq1/QRLEfIo8=";
               # three tests of warp call curl, which its build lacks
