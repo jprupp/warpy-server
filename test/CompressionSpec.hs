@@ -356,6 +356,20 @@ spec = do
           decodes c ps `shouldReturn` True
           readableAtEachFlush c ps `shouldReturn` True
 
+  describe "a short answer" $ do
+    -- 1,000 answers of 1,093 bytes, as the report of a server's health,
+    -- each from a builder: the bytes allocated for one of them
+    let app _ respond = respond (Wai.responseBuilder status200 json (B.lazyByteString (jsonOf 1093)))
+        allocatedBy c = do
+          start <- allocatedBytes
+          forM_ [1 .. 1000 :: Int] $ \_ -> run middleware app (accepting [if c == Zstd then "zstd" else "gzip"])
+          end <- allocatedBytes
+          return ((end - start) `div` 1000)
+    -- the room that zstd asks for a stream is 132 kB, more than the whole
+    -- of what such an answer takes without it
+    it "takes no room for the output of a long stream (Zstd)" $
+      allocatedBy Zstd >>= (`shouldSatisfy` (< 100000))
+
   describe "a long stream" $ do
     -- 64 pieces of 1 MB of random bytes, which neither coding can shrink:
     -- 64 MB of output, which a middleware that held the body would hold
@@ -395,6 +409,7 @@ spec = do
       grows True Zstd >>= (`shouldSatisfy` (> 32000000))
   where
     liveBytes = (.gc.gcdetails_live_bytes) <$> getRTSStats
+    allocatedBytes = (.allocated_bytes) <$> getRTSStats
 
 -- | What the client could read at each flush that reached it.
 readableAtFlushes :: Coding -> [Event] -> IO [ByteString]

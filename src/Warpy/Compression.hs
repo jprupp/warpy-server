@@ -210,14 +210,17 @@ compressWith s app req respond
           -- the stream takes the pieces from a reference and leaves it
           -- empty, so that the pieces sent can be collected while the
           -- rest is sent, whatever holds the function of the stream
+          -- its length is counted now, and not in the stream, which
+          -- would hold the pieces to count them
+          let !whole = sum (map BS.length chunks)
           held <- newIORef chunks
           respond . Wai.responseStream st (codedHeaders c hs) $ \write _ ->
-            withEncoder c (level c) (write . B.byteString) $ \e -> do
+            withEncoder c (level c) (Just whole) (write . B.byteString) $ \e -> do
               atomicModifyIORef' held ([],) >>= mapM_ e.feed
               e.finish
       Streamed body ->
         respond . Wai.responseStream st (codedHeaders c hs) $ \write flush ->
-          withEncoder c (level c) (write . B.byteString) $ \e -> do
+          withEncoder c (level c) Nothing (write . B.byteString) $ \e -> do
             (recv, rest) <- newBuilderRecv (allNewBuffersStrategy BE.defaultChunkSize)
             let pour popper = popper >>= \bytes -> unless (BS.null bytes) (e.feed bytes >> pour popper)
                 put b = recv b >>= pour
@@ -411,8 +414,16 @@ data Encoder = Encoder
 -- its bytes to a function. Its input is cut in slices of 64 kB, so that a
 -- call into C, during which the runtime cannot collect garbage, is short
 -- even for a long piece that compresses well.
-withEncoder :: Coding -> Int -> (ByteString -> IO ()) -> (Encoder -> IO a) -> IO a
-withEncoder c lvl out act = case c of
+--
+-- The length of the body, when it is known before the first byte (a
+-- builder, not a stream), sets the room for what the compressor gives at
+-- a time. zstd asks 132 kB for a stream of any length. That much pinned
+-- memory for each answer, however short, makes the collector run for
+-- every 30 answers, and leaves holes in the heap that the small objects
+-- between two of them keep from joining: a server of answers of 1 kB
+-- held 120 MB more than it used. A body of 1 kB gets 1.2 kB.
+withEncoder :: Coding -> Int -> Maybe Int -> (ByteString -> IO ()) -> (Encoder -> IO a) -> IO a
+withEncoder c lvl whole out act = case c of
   Gzip -> do
     d <- Zlib.initDeflate lvl (Zlib.WindowBits 31)
     let drain popper =
@@ -425,7 +436,8 @@ withEncoder c lvl out act = case c of
         (\bytes -> Zlib.feedDeflate d bytes >>= drain)
         (drain (Zlib.flushDeflate d))
         (drain (Zlib.finishDeflate d))
-  Zstd ->
+  Zstd -> do
+    outSize <- zstdRoom whole
     bracket newStream Z.freeCStream $ \cs ->
       allocaBytes outSize $ \obuf -> alloca $ \outB -> alloca $ \inB -> do
         _ <- checked "ZSTD_initCStream" (Z.initCStream cs (fromIntegral lvl))
@@ -450,7 +462,6 @@ withEncoder c lvl out act = case c of
               when (left > 0) (drainWith name step)
         act (sliced feedZ (drainWith "ZSTD_flushStream" Z.flushStream) (drainWith "ZSTD_endStream" Z.endStream))
   where
-    outSize = fromIntegral Z.cstreamOutSize :: Int
     newStream = do
       cs <- Z.createCStream
       when (cs == nullPtr) (ioError (userError "zstd: no memory for a compressor"))
@@ -463,6 +474,18 @@ withEncoder c lvl out act = case c of
     slices bytes
       | BS.null bytes = []
       | otherwise = let (a, b) = BS.splitAt 65536 bytes in a : slices b
+
+-- | The room for what zstd gives at a time, in bytes: the most that a
+-- body of this length can compress to, so that one call takes the whole
+-- of it, and never more than the size that zstd asks for a stream, which
+-- is also the room of a body of unknown length. The bytes that zstd makes
+-- do not depend on it: a smaller room only cuts them in more pieces.
+zstdRoom :: Maybe Int -> IO Int
+zstdRoom = \case
+  Nothing -> return most
+  Just whole -> min most . fromIntegral <$> Z.compressBound (fromIntegral whole)
+  where
+    most = fromIntegral Z.cstreamOutSize
 
 -- | Where a buffer of zstd is: how much of the input it read, or of the
 -- output it wrote.
