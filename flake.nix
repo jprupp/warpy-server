@@ -15,7 +15,7 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # the commit that stack.yaml pins
     warpy = {
-      url = "github:jprupp/warpy/22e995641c98cc5b2b851785b9aa03ead2faf9bb";
+      url = "github:jprupp/warpy/ecf9999aa5687b0750b343c04104128814e901d2";
       flake = false;
     };
   };
