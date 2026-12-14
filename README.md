@@ -152,7 +152,9 @@ While it runs, `http://127.0.0.1:8080/docs/` shows the API, and
 - **A path that has routes, but none for the request's method,** is answered
   with `methodNotAllowed`: status 405 and an `Allow` header that lists the
   path's methods. The setting `wrongMethod = NotFound404` answers `notFound`
-  instead.
+  instead. An `OPTIONS` request gets the same 405, with `OPTIONS` listed,
+  unless the setting `answersOptions` is set: then the router answers it
+  with 204 (see Cross-origin requests).
 - **A capture that does not parse** (`/item/zzz` for a number) is no match,
   so the path is not found. The setting `badCapture = RefusedByRoute` gives
   the request to the route of the path's shape instead. That route refuses
@@ -186,8 +188,12 @@ While it runs, `http://127.0.0.1:8080/docs/` shows the API, and
   page embedded in the library (`swaggerUiVersion`), at paths that the
   application chooses (`DocsPaths`). It can take the place of a hand-written
   site at the addresses its readers know.
-- **Cross-origin requests.** A preflight answer, and the header that lets any
-  origin read the answers (`Warpy.Cors`).
+- **Cross-origin requests.** The router answers a browser's preflight
+  (`OPTIONS`) itself, for the paths that have routes, when the setting
+  `answersOptions` is set, with the methods of the path and the headers of
+  `Warpy.Cors.preflightHeaders`. The middleware `Warpy.Cors.anyOrigin`, kept
+  around the application, adds the header that lets any origin read the
+  answers, the preflight's included.
 - **Compression** with zstd or gzip, as the client asks, of every answer as it
   is sent, streams included (`Warpy.Compression`).
 

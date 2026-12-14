@@ -40,7 +40,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The documentation site: the OpenAPI file as JSON and YAML, and a Swagger UI
   page, vendored and embedded, at paths that the application chooses
   (`DocsPaths`).
-- Cross-origin middlewares (`Warpy.Cors`).
+- Cross-origin requests (`Warpy.Cors`): `anyOrigin`, a middleware that lets
+  any origin read the answers, and `preflightHeaders`, the headers of a
+  preflight. The router answers `OPTIONS` itself when the setting
+  `answersOptions` is set (off by default): 204 for a path that has routes or
+  belongs to the documentation site, with `Allow` and the methods of the path;
+  an `OPTIONS` route of the application comes first; 404 for any other path
+  and for `OPTIONS *`. A 405 names `OPTIONS` in `Allow` then too.
 - Compression of answers with zstd or gzip (`Warpy.Compression`): a WAI
   middleware that reads `Accept-Encoding` by RFC 9110, prefers zstd on a tie,
   and compresses builders and streams as they are sent, in constant memory,

@@ -21,6 +21,7 @@ import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats)
 import Network.HTTP.Client qualified as H
 import Network.HTTP.Types
 import Network.Socket qualified as S
+import Network.Socket.ByteString qualified as SB
 import Network.Wai qualified as Wai
 import Network.Wai.Handler.Warp qualified as Warp
 import Network.Wai.Handler.WarpTLS qualified as WarpTLS
@@ -31,6 +32,7 @@ import Test.Hspec
 import Toy
 import ToyServer
 import Warpy
+import Warpy.Cors qualified as Cors
 import Warpy.Server
 
 -- | The toy application with settings, or a failed test.
@@ -100,6 +102,29 @@ userError' m = L.fromStrict ("{\"error\":\"user-error\",\"message\":" <> L.toStr
 notFoundBody :: L.ByteString
 notFoundBody = "{\"error\":\"not-found-or-invalid-arg\",\"message\":\"Item not found or argument invalid\"}"
 
+-- | The settings of the router that answers @OPTIONS@ as a browser asks it.
+answering :: Settings ToyError () () -> Settings ToyError () ()
+answering s = s {answersOptions = Just (Cors.preflightHeaders ["Accept", "Content-Type"] 86400)}
+
+-- | @GET \/{name}@: a capture at the root.
+rootItem :: Endpoint Text Item
+rootItem = get "An item by its name" (capture "name" textCodec id) (json itemJson)
+
+-- | The bytes that a server answers to bytes sent as they are, until it
+-- closes the connection.
+rawRequest :: Int -> ByteString -> IO ByteString
+rawRequest port request = bracket open S.close $ \sock -> do
+  SB.sendAll sock request
+  BS.concat <$> readAll sock
+  where
+    open = do
+      sock <- S.socket S.AF_INET S.Stream S.defaultProtocol
+      S.connect sock (S.SockAddrInet (fromIntegral port) (S.tupleToHostAddress (127, 0, 0, 1)))
+      return sock
+    readAll sock = do
+      chunk <- SB.recv sock 4096
+      if BS.null chunk then return [] else (chunk :) <$> readAll sock
+
 spec :: Spec
 spec = do
   describe "a JSON GET with a capture and a flag" $ do
@@ -121,14 +146,65 @@ spec = do
       H.responseBody r `shouldBe` "{\"error\":\"method-not-allowed\",\"message\":\"Method not allowed\"}"
       posted <- raw port methodDelete "/items" [] ""
       lookup "Allow" (H.responseHeaders posted) `shouldBe` Just "GET, HEAD, POST"
-    it "names in Allow what a middleware answers on every path" $
-      withToy (\s -> s {alsoAllowed = [methodOptions]}) $ \_ port _ -> do
-        r <- raw port methodPut "/item/7" [] ""
+    it "names OPTIONS in Allow when the router answers it" $
+      withToy answering $ \_ port _ -> do
+        r <- raw port methodDelete "/item/7" [] ""
+        H.responseStatus r `shouldBe` status405
         lookup "Allow" (H.responseHeaders r) `shouldBe` Just "GET, HEAD, OPTIONS"
+    it "answers OPTIONS 405 when the router is not to answer it" $ withToy id $ \_ port _ -> do
+      r <- raw port methodOptions "/item/7" [] ""
+      H.responseStatus r `shouldBe` status405
+      lookup "Allow" (H.responseHeaders r) `shouldBe` Just "GET, HEAD"
+    it "answers OPTIONS 204 with the methods of the path" $ withToy answering $ \_ port _ -> do
+      r <- raw port methodOptions "/item/7" [] ""
+      H.responseStatus r `shouldBe` status204
+      H.responseBody r `shouldBe` ""
+      let hs = H.responseHeaders r
+      lookup "Allow" hs `shouldBe` Just "GET, HEAD, OPTIONS"
+      lookup "Access-Control-Allow-Methods" hs `shouldBe` Just "GET, HEAD, OPTIONS"
+      lookup "Access-Control-Allow-Headers" hs `shouldBe` Just "Accept, Content-Type"
+      lookup "Access-Control-Max-Age" hs `shouldBe` Just "86400"
+      posted <- raw port methodOptions "/items" [] ""
+      H.responseStatus posted `shouldBe` status204
+      lookup "Allow" (H.responseHeaders posted) `shouldBe` Just "GET, HEAD, POST, OPTIONS"
+    it "answers OPTIONS 404 where a wrong method gets 404, and for OPTIONS *" $ do
+      withToy answering $ \_ port _ -> do
+        forM_ ["/nothing", "/item/zzz"] $ \target -> do
+          r <- raw port methodOptions target [] ""
+          (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
+      -- a root capture would take the path of OPTIONS *
+      st <- newState
+      let rootRoute = serve rootItem (\_ -> throwIO NotFound)
+      app <- case application (answering (defaultSettings toyInfo toyErrors)) (rootRoute : routes Main st) of
+        Left ps -> fail (T.unpack (T.unlines ps))
+        Right a -> return a
+      Warp.testWithApplication (return app) $ \port -> do
+        slash <- raw port methodOptions "/anything" [] ""
+        H.responseStatus slash `shouldBe` status204
+        star <- rawRequest port "OPTIONS * HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+        C.takeWhile (/= '\r') star `shouldBe` "HTTP/1.1 404 Not Found"
+        star `shouldSatisfy` (L.toStrict notFoundBody `BS.isInfixOf`)
     it "keeps a 404 for a wrong method when the settings say so" $
       withToy (\s -> s {wrongMethod = NotFound404}) $ \_ port _ -> do
         r <- raw port methodDelete "/item/7" [] ""
         (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
+    it "answers OPTIONS 204 under wrongMethod = NotFound404, the other methods 404" $
+      withToy (\s -> (answering s) {wrongMethod = NotFound404}) $ \_ port _ -> do
+        o <- raw port methodOptions "/item/7" [] ""
+        H.responseStatus o `shouldBe` status204
+        r <- raw port methodDelete "/item/7" [] ""
+        (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
+    it "answers OPTIONS 204 on a path with routes and the fallback's error elsewhere" $
+      withToy (\s -> (answering s) {fallback = Just (\_ -> return Busy)}) $ \_ port _ -> do
+        o <- raw port methodOptions "/item/7" [] ""
+        H.responseStatus o `shouldBe` status204
+        r <- raw port methodOptions "/nothing" [] ""
+        H.responseStatus r `shouldBe` status503
+    it "answers OPTIONS 204 on the paths of the documentation site" $ withToy answering $ \_ port _ -> do
+      forM_ ["/docs/", "/docs"] $ \target -> do
+        r <- raw port methodOptions target [] ""
+        H.responseStatus r `shouldBe` status204
+        lookup "Allow" (H.responseHeaders r) `shouldBe` Just "GET, HEAD, OPTIONS"
     it "answers HEAD as GET, without the body" $ withToy id $ \_ port _ -> do
       r <- raw port methodHead "/item/7" [] ""
       H.responseStatus r `shouldBe` status200

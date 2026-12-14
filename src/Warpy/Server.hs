@@ -31,7 +31,13 @@
 --    routes of other methods and the setting 'wrongMethod' is not
 --    'NotFound404'; otherwise the API's 'notFound'. @HEAD@ is answered as
 --    @GET@, without the body. A capture that does not parse is no match,
---    unless the setting 'badCapture' is 'RefusedByRoute'.
+--    unless the setting 'badCapture' is 'RefusedByRoute'. An @OPTIONS@
+--    request that no route of the application takes is answered 204 by the
+--    router itself when the setting 'answersOptions' is set and the path has
+--    routes or belongs to the documentation site: the header @Allow@ lists the
+--    methods of the path, and the setting adds the headers of its own (a
+--    preflight of "Warpy.Cors"). The handler and 'around' do not run.
+--    @OPTIONS *@ is not found.
 -- 3. If 'readBodyFirst' is set, the server now reads the body, within the
 --    route's limit, and refuses a longer one. It also refuses the
 --    parameters that the route does not take ('ParamError' 'Unknown'). A
@@ -120,14 +126,17 @@ import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
 import Network.HTTP.Types
   ( Method,
+    ResponseHeaders,
     Status,
     hContentType,
     methodDelete,
     methodGet,
     methodHead,
+    methodOptions,
     methodPost,
     parseQueryText,
     status101,
+    status204,
   )
 import Network.Wai qualified as Wai
 import Network.Wai.Handler.WebSockets qualified as WaiWS
@@ -383,10 +392,15 @@ data Settings e r m = Settings
     docs :: !(Maybe DocsPaths),
     -- | how to answer a path that has routes, none of the request's method
     wrongMethod :: !WrongMethod,
-    -- | methods that something outside the application answers on every
-    -- path, which the header @Allow@ of a 405 names too: @OPTIONS@ when
-    -- 'Warpy.Cors.preflight' is around it
-    alsoAllowed :: ![Method]
+    -- | answer an @OPTIONS@ request in the router, with 204, for a path that
+    -- has routes (or belongs to the documentation site) and no @OPTIONS@
+    -- route of the application: the header @Allow@ lists the methods of the
+    -- path, @OPTIONS@ last, and the function gives the other headers from
+    -- those methods ('Warpy.Cors.preflightHeaders' for a browser's
+    -- preflight). A browser also needs @Access-Control-Allow-Origin@, which
+    -- is not written here: see "Warpy.Cors". 'Nothing' by default, which
+    -- leaves @OPTIONS@ a method like any other, answered 405 or 404
+    answersOptions :: !(Maybe ([Method] -> ResponseHeaders))
   }
 
 -- | How to answer a request whose path has routes, none of its method.
@@ -438,7 +452,8 @@ data BadCapture
 -- * forms are read as HTTP says ('formsAsHttpSays'), up to a megabyte;
 -- * a capture that does not parse is no match, and a wrong method gets 405;
 -- * there is no fallback, and the documentation is under @\/docs\/@
---   ('docsUnder').
+--   ('docsUnder');
+-- * @OPTIONS@ is a method like any other: 'answersOptions' is 'Nothing'.
 defaultSettings :: Info -> Errors e -> Settings e () m
 defaultSettings i errs =
   Settings
@@ -453,7 +468,7 @@ defaultSettings i errs =
       apiInfo = i,
       docs = Just (docsUnder ["docs"]),
       wrongMethod = NotAllowed405,
-      alsoAllowed = []
+      answersOptions = Nothing
     }
 
 -- | The OpenAPI file of routes, or what is wrong with it.
@@ -492,12 +507,18 @@ application s routes
     app :: Maybe Site -> Wai.Application
     app docs req respond = case docs >>= (`answerDocs` req) of
       Just res -> respond res
-      Nothing -> route req respond
-    route req respond =
+      Nothing -> route (maybe False (isJust . (`answerDocs` req {Wai.requestMethod = methodGet})) docs) req respond
+    -- whether the path is one of the documentation site is asked only of an
+    -- OPTIONS request that the router may answer, since the site answers
+    -- GET and HEAD alone
+    route onDocs req respond =
       let matches = lookupPath (Wai.pathInfo req) trie
           ws = WaiWS.isWebSocketsReq req
           m = Wai.requestMethod req
           wanted = if m == methodHead then methodGet else m
+          -- @OPTIONS *@, which Warp gives as the path @["*"]@: it asks about
+          -- the server, and no path of the API answers it
+          isStar = isJust s.answersOptions && m == methodOptions && Wai.rawPathInfo req == "*"
           fits r =
             isSocket r == ws
               && (r.info.method == wanted || (r.alsoPosted && m == methodPost && r.info.method == methodGet))
@@ -509,13 +530,21 @@ application s routes
        in case [x | x <- matches, fits x.route] <> shaped of
             Match r caps : _ -> handle r caps req respond
             []
+              | Just f <- s.answersOptions,
+                m == methodOptions,
+                not isStar,
+                onDocs || not (null matches) ->
+                  let docsMethods = if onDocs then [methodGet, methodHead] else []
+                      allowed = nub (docsMethods <> concatMap (methodsOf . (.route)) matches <> [methodOptions])
+                   in respond (Wai.responseLBS status204 (("Allow", BS.intercalate ", " allowed) : f allowed) "")
               | Just f <- s.fallback ->
                   tryHandler (f req) >>= either (`failed` respond) (respond . errorResponse s.errors)
-              | null matches -> respond (errorResponse s.errors s.errors.notFound)
+              | null matches || isStar -> respond (errorResponse s.errors s.errors.notFound)
               | otherwise -> case s.wrongMethod of
                   NotFound404 -> respond (errorResponse s.errors s.errors.notFound)
                   NotAllowed405 -> do
-                    let allowed = nub (concatMap (methodsOf . (.route)) matches <> s.alsoAllowed)
+                    let viaOptions = [methodOptions | isJust s.answersOptions]
+                        allowed = nub (concatMap (methodsOf . (.route)) matches <> viaOptions)
                     respond (addAllow allowed (errorResponse s.errors (s.errors.methodNotAllowed allowed)))
     methodsOf r
       | isSocket r = [methodGet]
