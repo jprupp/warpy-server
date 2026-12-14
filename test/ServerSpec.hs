@@ -174,7 +174,8 @@ spec = do
           (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
       -- a root capture would take the path of OPTIONS *
       st <- newState
-      app <- case application (answering (defaultSettings toyInfo toyErrors)) (serve rootItem (\_ -> throwIO NotFound) : routes Main st) of
+      let rootRoute = serve rootItem (\_ -> throwIO NotFound)
+      app <- case application (answering (defaultSettings toyInfo toyErrors)) (rootRoute : routes Main st) of
         Left ps -> fail (T.unpack (T.unlines ps))
         Right a -> return a
       Warp.testWithApplication (return app) $ \port -> do

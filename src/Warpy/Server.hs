@@ -534,7 +534,8 @@ application s routes
                 m == methodOptions,
                 not isStar,
                 onDocs || not (null matches) ->
-                  let allowed = nub (concat [[methodGet, methodHead] | onDocs] <> concatMap (methodsOf . (.route)) matches <> [methodOptions])
+                  let docsMethods = if onDocs then [methodGet, methodHead] else []
+                      allowed = nub (docsMethods <> concatMap (methodsOf . (.route)) matches <> [methodOptions])
                    in respond (Wai.responseLBS status204 (("Allow", BS.intercalate ", " allowed) : f allowed) "")
               | Just f <- s.fallback ->
                   tryHandler (f req) >>= either (`failed` respond) (respond . errorResponse s.errors)
@@ -542,7 +543,8 @@ application s routes
               | otherwise -> case s.wrongMethod of
                   NotFound404 -> respond (errorResponse s.errors s.errors.notFound)
                   NotAllowed405 -> do
-                    let allowed = nub (concatMap (methodsOf . (.route)) matches <> [methodOptions | isJust s.answersOptions])
+                    let viaOptions = [methodOptions | isJust s.answersOptions]
+                        allowed = nub (concatMap (methodsOf . (.route)) matches <> viaOptions)
                     respond (addAllow allowed (errorResponse s.errors (s.errors.methodNotAllowed allowed)))
     methodsOf r
       | isSocket r = [methodGet]
