@@ -7,48 +7,54 @@
 -- Portability : POSIX
 --
 -- Cross-origin requests for a public API: any origin may read every answer,
--- and a preflight @OPTIONS@ is answered at once for any path, with the
--- methods and headers that the API takes.
+-- and a browser's preflight is answered with the methods and headers that
+-- the path takes.
 --
--- These are WAI middlewares that wrap the application of
--- 'Warpy.Server.application'. They are not part of the router, because a
--- preflight is about the server, not about an endpoint. An API that is not
--- public leaves them out. A finer policy, by origin or by route, is the
--- application's: a middleware of its own, or the package wai-cors.
+-- A preflight is the @OPTIONS@ request that a browser sends to a path before
+-- some requests from another site (a @DELETE@, a @POST@ of JSON, a request
+-- with headers of its own). The router answers it, since only the router
+-- knows the methods of a path: the setting 'Warpy.Server.answersOptions'
+-- turns that on, with 'preflightHeaders' for the headers of the answer.
+-- A browser also needs @Access-Control-Allow-Origin@ on the answer, which the
+-- router does not write: 'anyOrigin' is a WAI middleware that wraps the
+-- application of 'Warpy.Server.application' and adds it to every answer.
+--
+-- > settings {answersOptions = Just (preflightHeaders ["Accept", "Content-Type"] 86400)}
+-- >
+-- > anyOrigin <$> application settings routes
+--
+-- An API that is not public leaves both out. A finer policy, by origin or by
+-- route, is the application's: a middleware of its own, or the package
+-- wai-cors.
 module Warpy.Cors
   ( anyOrigin,
-    preflight,
+    preflightHeaders,
   )
 where
 
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as C
-import Network.HTTP.Types (Method, status204)
+import Network.HTTP.Types (Method, ResponseHeaders)
 import Network.Wai qualified as Wai
 
 -- | Let any origin read every answer: @Access-Control-Allow-Origin: *@.
 anyOrigin :: Wai.Middleware
 anyOrigin = Wai.modifyResponse (Wai.mapResponseHeaders (("Access-Control-Allow-Origin", "*") :))
 
--- | Answer every @OPTIONS@ request with 204, the methods given, the request
--- headers given, and how many seconds a browser may keep the answer.
+-- | The headers of a preflight answer, from the request headers that the API
+-- takes, how many seconds a browser may keep the answer, and the methods of
+-- the path: @Access-Control-Allow-Methods@, @Access-Control-Allow-Headers@
+-- and @Access-Control-Max-Age@. It is the value of the setting
+-- 'Warpy.Server.answersOptions' once the first two are given.
 --
--- For example:
+-- A browser needs @Access-Control-Allow-Origin@ too, which this does not
+-- give: keep 'anyOrigin' (or a header of your own) around the application.
 --
--- > preflight ["GET", "HEAD", "POST", "DELETE", "OPTIONS"] ["Accept", "Content-Type"] 86400
-preflight :: [Method] -> [ByteString] -> Int -> Wai.Middleware
-preflight methods headers maxAge inner req respond
-  | Wai.requestMethod req == "OPTIONS" =
-      respond $
-        Wai.responseLBS
-          status204
-          [ ("Allow", allowed),
-            ("Access-Control-Allow-Methods", allowed),
-            ("Access-Control-Allow-Headers", BS.intercalate ", " headers),
-            ("Access-Control-Max-Age", C.pack (show maxAge))
-          ]
-          ""
-  | otherwise = inner req respond
-  where
-    allowed = BS.intercalate ", " methods
+-- > answersOptions = Just (preflightHeaders ["Accept", "Content-Type"] 86400)
+preflightHeaders :: [ByteString] -> Int -> [Method] -> ResponseHeaders
+preflightHeaders headers maxAge methods =
+  [ ("Access-Control-Allow-Methods", BS.intercalate ", " methods),
+    ("Access-Control-Allow-Headers", BS.intercalate ", " headers),
+    ("Access-Control-Max-Age", C.pack (show maxAge))
+  ]
