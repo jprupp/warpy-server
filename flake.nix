@@ -29,42 +29,16 @@
         let
           pkgs = nixpkgs.legacyPackages.${system};
           hl = pkgs.haskell.lib.compose;
-          # The versions that stack.yaml's snapshot names and nixpkgs lacks
-          # or has older, as haskoin-store's flake has them, so that both
-          # share their builds: from Hackage by the hash of the release
-          # archive, since the copy of Hackage's index in nixpkgs 26.11 is
-          # older than some of them.
-          overlay = final: prev:
-            let
-              hackage = pkg: ver: sha256: final.callHackageDirect { inherit pkg ver sha256; } { };
-              # a revision of Hackage: the hash of the revised .cabal
-              revised = revision: cabal: hl.overrideCabal { inherit revision; editedCabalFile = cabal; };
-              c = { };
-            in {
-              warpy = hl.dontCheck (final.callCabal2nix "warpy" warpy { });
-              time-manager = hackage "time-manager" "0.4.2"
-                "sha256-tbSqIQWrhEh6rYaKqyRugRNpaBlDkE5xq1/QRLEfIo8=";
-              # three tests of warp call curl, which its build lacks
-              warp = hl.dontCheck (hackage "warp" "3.4.17"
-                "sha256-J6uZtwoJ25G9aJ6IRKu1+Z/m5+4EoI/ZMEtLOScwaCs=");
-              # rebuilt because network is: three tests of TLS 1.3 session
-              # resumption failed in one of two runs, randomised
-              tls = hl.dontCheck prev.tls;
-              fast-logger = hackage "fast-logger" "3.2.9"
-                "sha256-hLjBona2BHNQnUZfp/+QZvB5EwCw3HyAXtV9FcYRsZ0=";
-              network-run = revised "2" "7ab437ee06b989bd8f1db52d8f8d0364001c26d6cfee047c9ac42664964b64ff"
-                (hackage "network-run" "0.6.0" "sha256-1XUy8niuPIdjgoEyx7r9ruAE0EKK9GfjSVygLwUsOP8=");
-              http2 = hackage "http2" "5.4.9"
-                "sha256-mwfT7tLhlLccNe3MRKn/6sJ2MmGogf+7GpT1ntFGAZg=";
-              http-semantics = hackage "http-semantics" "0.4.2"
-                "sha256-S/14+gi+H4KTZEAKrx8TJgZgZHgsnFvDbYLG97J1xXs=";
-              network = hackage "network" "3.2.12.0"
-                "sha256-OLWecRLDgqq9CmlS8XVnNtx/7bU0XWKIVRG8hJFunyQ=";
-              # Nix runs the tests of the package in its build (doCheck, the
-              # default of nixpkgs). The source is only what the build and the
-              # tests read, so that a change of the README builds nothing.
-              warpy-server = final.callCabal2nix "warpy-server" testSource c;
-            };
+          # Built against nixpkgs' own Haskell set: no Hackage overrides,
+          # nothing without its tests. Nix runs the tests of the package in its
+          # build (doCheck, the default of nixpkgs). The source is only what
+          # the build and the tests read, so that a change of the README
+          # builds nothing.
+          overlay = final: prev: {
+            # our own library, not in nixpkgs: from git until it is released
+            warpy = final.callCabal2nix "warpy" warpy { };
+            warpy-server = final.callCabal2nix "warpy-server" testSource { };
+          };
           librarySource = lib.fileset.toSource {
             root = ./.;
             fileset = lib.fileset.unions [
