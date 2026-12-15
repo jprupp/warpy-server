@@ -306,7 +306,8 @@ spec = do
     it "is left alone when the application exempts it" $ do
       let mw = with defaultCompression {exempt = const True}
       g <- run mw (built status200 json long) (asHead (accepting ["zstd"]))
-      plain g >> unvaried g
+      codingOf g `shouldBe` Nothing
+      lookup hVary g.headers `shouldBe` Nothing
 
   describe "the types that compress" $ do
     it "takes text, JSON, JSON lines, JavaScript, XML, YAML and SVG"
