@@ -12,6 +12,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- An answer to HEAD has the compression headers (`Content-Encoding`, `Vary`,
+  weak `ETag`) of the GET, and an empty body that is not built nor
+  compressed.
 - Upper bounds on every dependency (the next major version above what the
   Stack snapshot and the Nix pin build with).
 - The server of warpy's endpoints on Warp: a router over a trie of path

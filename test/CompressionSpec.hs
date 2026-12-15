@@ -261,9 +261,6 @@ spec = do
         g <- run middleware (built st json body) zstd
         g.status `shouldBe` st
         plain g >> unvaried g
-    it "an answer to HEAD" $ do
-      g <- run middleware (built status200 json body) zstd {Wai.requestMethod = methodHead}
-      plain g >> unvaried g
     it "a request that the application exempts" $ do
       let mw = with defaultCompression {exempt = \r -> Wai.pathInfo r == ["events"]}
       g <- run mw (built status200 json body) zstd {Wai.pathInfo = ["events"]}
@@ -288,9 +285,32 @@ spec = do
       g <- run middleware (\_ respond -> respond raw) zstd
       g.kind `shouldBe` Raw
 
+  describe "an answer to HEAD" $ do
+    let long = jsonOf 5000
+        asHead r = r {Wai.requestMethod = methodHead}
+        pair hs body req = (,) <$> run middleware (built status200 hs body) req <*> run middleware (built status200 hs body) (asHead req)
+    forM_ [(Zstd, "zstd"), (Gzip, "gzip")] $ \(c, name) ->
+      it ("has the headers of the GET and no body, with " <> C.unpack name) $ do
+        (get, hd) <- pair json long (accepting [name])
+        codingOf hd `shouldBe` Just c
+        hd.headers `shouldBe` get.headers
+        bodyOf hd `shouldBe` ""
+    it "has the headers of the GET for a client that does not read a coding" $ do
+      (get, hd) <- pair json long (accepting [])
+      hd.headers `shouldBe` get.headers
+      bodyOf hd `shouldBe` ""
+    it "has the headers of the GET for a short answer" $ do
+      (get, hd) <- pair ((hContentLength, "7") : json) "[1,2,3]" (accepting ["zstd"])
+      hd.headers `shouldBe` get.headers
+      codingOf hd `shouldBe` Nothing
+    it "is left alone when the application exempts it" $ do
+      let mw = with defaultCompression {exempt = const True}
+      g <- run mw (built status200 json long) (asHead (accepting ["zstd"]))
+      plain g >> unvaried g
+
   describe "the types that compress" $ do
-    it "takes text, JSON, JSON lines, JavaScript, XML, YAML and SVG" $
-      forM_
+    it "takes text, JSON, JSON lines, JavaScript, XML, YAML and SVG"
+      $ forM_
         [ "text/html; charset=utf-8",
           "text/plain",
           "application/json",
@@ -301,7 +321,7 @@ spec = do
           "text/javascript; charset=utf-8",
           "image/svg+xml"
         ]
-        $ \t -> (t, compressible t) `shouldBe` (t, True)
+      $ \t -> (t, compressible t) `shouldBe` (t, True)
     it "leaves out the rest" $
       forM_ ["image/png", "application/octet-stream", "application/zip", "video/mp4", ""] $ \t ->
         (t, compressible t) `shouldBe` (t, False)
@@ -350,9 +370,13 @@ spec = do
           ]
     forM_ [Zstd, Gzip] $ \c -> do
       it ("decodes to what the application wrote, however cut and flushed (" <> show c <> ")") $
-        property $ forAll arbitraryPieces $ \ps -> ioProperty (decodes c ps)
+        property $
+          forAll arbitraryPieces $
+            \ps -> ioProperty (decodes c ps)
       it ("lets the client read at each flush all that was written before (" <> show c <> ")") $
-        property $ forAll arbitraryPieces $ \ps -> ioProperty (readableAtEachFlush c ps)
+        property $
+          forAll arbitraryPieces $
+            \ps -> ioProperty (readableAtEachFlush c ps)
       it ("does both with no piece, empty pieces, flushes in a row or none, and large pieces (" <> show c <> ")") $
         forM_ edges $ \ps -> do
           decodes c ps `shouldReturn` True
@@ -432,8 +456,7 @@ spec = do
             let (_, _, withBody) = Wai.responseToStream res
             withBody $ \body ->
               body
-                ( \b -> when keep (modifyIORef' held (L.toStrict (B.toLazyByteString b) :))
-                )
+                (\b -> when keep (modifyIORef' held (L.toStrict (B.toLazyByteString b) :)))
                 ( do
                     k <- readIORef count
                     writeIORef count (k + 1)
