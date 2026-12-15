@@ -13,9 +13,10 @@
   inputs = {
     # the nixpkgs of haskoin-store's flake, so that both share their builds
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
-    # the commit that stack.yaml pins
+    # the tag v0.1.0 of warpy, the version that stack.yaml takes from Hackage,
+    # until nixpkgs has it
     warpy = {
-      url = "github:jprupp/warpy/ecf9999aa5687b0750b343c04104128814e901d2";
+      url = "github:jprupp/warpy/v0.1.0";
       flake = false;
     };
   };
@@ -35,7 +36,7 @@
           # the build and the tests read, so that a change of the README
           # builds nothing.
           overlay = final: prev: {
-            # our own library, not in nixpkgs: from git until it is released
+            # our own library, not yet in nixpkgs: from its release tag
             warpy = final.callCabal2nix "warpy" warpy { };
             warpy-server = final.callCabal2nix "warpy-server" testSource { };
           };

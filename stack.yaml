@@ -4,11 +4,7 @@ resolver: nightly-2026-11-07
 packages:
   - .
 extra-deps:
-  # warpy, released with warpy-server under the same version, by a commit
-  # of its repository until both are on Hackage: the release must replace
-  # this with `warpy-0.1.0`.
-  - git: https://github.com/jprupp/warpy.git
-    commit: ecf9999aa5687b0750b343c04104128814e901d2
+  - warpy-0.1.0
 # For `stack --nix`: the one C library of the system that
 # the dependencies need is zlib, which the package zlib finds with
 # pkg-config (its flag pkg-config is on by default); websockets,
