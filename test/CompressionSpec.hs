@@ -288,7 +288,10 @@ spec = do
   describe "an answer to HEAD" $ do
     let long = jsonOf 5000
         asHead r = r {Wai.requestMethod = methodHead}
-        pair hs body req = (,) <$> run middleware (built status200 hs body) req <*> run middleware (built status200 hs body) (asHead req)
+        pair hs body req =
+          (,)
+            <$> run middleware (built status200 hs body) req
+            <*> run middleware (built status200 hs body) (asHead req)
     forM_ [(Zstd, "zstd"), (Gzip, "gzip")] $ \(c, name) ->
       it ("has the headers of the GET and no body, with " <> C.unpack name) $ do
         (get, hd) <- pair json long (accepting [name])
