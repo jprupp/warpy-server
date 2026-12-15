@@ -2,7 +2,7 @@ module ServerSpec (spec) where
 
 import Control.Concurrent (myThreadId)
 import Control.Concurrent.Async (withAsync)
-import Control.Concurrent.MVar (putMVar, takeMVar)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (bracket, throwIO)
 import Control.Monad (forM_, when)
 import Data.Aeson qualified as A
@@ -503,19 +503,22 @@ spec = do
         r <- rawGet port "/items?foo=1"
         H.responseStatus r `shouldBe` status400
   describe "what was sent, told to around" $ do
-    let telling seen s' = s' {around = \_ _ _ respond next -> next () (observing (writeIORef seen . Just) respond)}
+    -- The server tells around once the answer is sent, so the client can
+    -- read all of it before the report: each test waits for the report.
+    let telling seen s' = s' {around = \_ _ _ respond next -> next () (observing (putMVar seen) respond)}
+        report seen = timeout 10000000 (takeMVar seen)
     it "is the status and size of a whole answer and of an error" $ do
-      seen <- newIORef Nothing
+      seen <- newEmptyMVar
       withToy (telling seen) $ \_ port _ -> do
         r <- rawGet port "/item/7"
-        readIORef seen `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
+        report seen `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
         e <- rawGet port "/item/8"
-        readIORef seen `shouldReturn` Just (Sent status404 (L.length (H.responseBody e)) True)
+        report seen `shouldReturn` Just (Sent status404 (L.length (H.responseBody e)) True)
     it "counts an answer in pieces as it is written" $ do
-      seen <- newIORef Nothing
+      seen <- newEmptyMVar
       withToy (telling seen) $ \_ port _ -> do
         r <- rawGet port "/numbers?count=5000"
-        readIORef seen `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
+        report seen `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
   describe "a WebSocket refused before it opens" $ do
     it "is answered with the API's error, its status and its body" $ withToy id $ \st port _ -> do
       writeIORef st.healthy False
