@@ -2,7 +2,7 @@ module ServerSpec (spec) where
 
 import Control.Concurrent (myThreadId)
 import Control.Concurrent.Async (withAsync)
-import Control.Concurrent.MVar (putMVar, takeMVar)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (bracket, throwIO)
 import Control.Monad (forM_, when)
 import Data.Aeson qualified as A
@@ -512,10 +512,13 @@ spec = do
         e <- rawGet port "/item/8"
         readIORef seen `shouldReturn` Just (Sent status404 (L.length (H.responseBody e)) True)
     it "counts an answer in pieces as it is written" $ do
-      seen <- newIORef Nothing
-      withToy (telling seen) $ \_ port _ -> do
+      -- The client can read the last piece before the server tells around,
+      -- so the test waits for that report instead of reading it at once.
+      seen <- newEmptyMVar
+      let tellOnce s' = s' {around = \_ _ _ respond next -> next () (observing (putMVar seen) respond)}
+      withToy tellOnce $ \_ port _ -> do
         r <- rawGet port "/numbers?count=5000"
-        readIORef seen `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
+        timeout 10000000 (takeMVar seen) `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
   describe "a WebSocket refused before it opens" $ do
     it "is answered with the API's error, its status and its body" $ withToy id $ \st port _ -> do
       writeIORef st.healthy False
