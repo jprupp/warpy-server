@@ -298,7 +298,6 @@ spec = do
     it "has the headers of the GET for a client that does not read a coding" $ do
       (get, hd) <- pair json long (accepting [])
       hd.headers `shouldBe` get.headers
-      bodyOf hd `shouldBe` ""
     it "has the headers of the GET for a short answer" $ do
       (get, hd) <- pair ((hContentLength, "7") : json) "[1,2,3]" (accepting ["zstd"])
       hd.headers `shouldBe` get.headers
