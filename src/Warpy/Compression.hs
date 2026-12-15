@@ -203,7 +203,8 @@ compressing s
 -- | The middleware, its settings checked.
 compressWith :: Compression -> Wai.Middleware
 compressWith s app req respond
-  | s.exempt req || Wai.requestMethod req == methodHead = app req respond
+  | s.exempt req = app req respond
+  | Wai.requestMethod req == methodHead = app req headAnswer
   | otherwise = app req answer
   where
     chosen = chooseCoding [v | (k, v) <- Wai.requestHeaders req, k == hAcceptEncoding]
@@ -211,6 +212,16 @@ compressWith s app req respond
       Nothing -> respond res
       Just (st, hs, body) -> case chosen of
         Just c | not (declaredShort hs) -> encoded c st hs body
+        _ -> respond (Wai.mapResponseHeaders varied res)
+    -- HEAD has the headers that the GET has and no body: the body is
+    -- not built nor compressed. An answer without a declared length
+    -- is taken as long enough to be compressed.
+    headAnswer res = case candidate res of
+      Nothing -> respond res
+      Just (st, hs, _) -> case chosen of
+        Just c
+          | not (declaredShort hs) ->
+              respond (Wai.responseStream st (codedHeaders c hs) (\_ _ -> return ()))
         _ -> respond (Wai.mapResponseHeaders varied res)
     encoded c st hs = \case
       Built b -> case filter (not . BS.null) (L.toChunks (measured b)) of
