@@ -21,5 +21,7 @@ jobs:
   stack:
     uses: jprupp/tools/.github/workflows/haskell-stack.yml@master
     with:
+      werror: true
+      bench: true
       line-length: 120
       docs-check: true
