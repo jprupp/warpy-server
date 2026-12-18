@@ -5,15 +5,15 @@
 
 packages:
 - completed:
-    hackage: warpy-0.1.0@sha256:0e234a496e132aa82bda385287ec06a5886a62f238748236fd4f2f84a43830e3,4181
+    hackage: warpy-0.1.0@sha256:22747b27be7c0c96b1f634064a57617fb15dace452dda7a6ee8c22d08aa65886,4199
     pantry-tree:
-      sha256: d922700904b166f3d8edb362a577fae90fa9c231b7a09b8579adea0d7017189f
+      sha256: 02d84680654774903e6ec9839e9cca89a83c2fe28806021de5c1048d8b8f2065
       size: 2658
   original:
     hackage: warpy-0.1.0
 snapshots:
 - completed:
-    sha256: 2c234e9f6c9b52dbbd8e0c369dd55e275f1c143474d4a984a000588d37306e2c
-    size: 780950
-    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/nightly/2026/11/7.yaml
-  original: nightly-2026-11-07
+    sha256: cf86d5a01ea6dca9f1d2350e5cfa944ab23a94e0b84fd02e6368861b24c42172
+    size: 850117
+    url: https://raw.githubusercontent.com/commercialhaskell/stackage-snapshots/master/nightly/2026/12/18.yaml
+  original: nightly-2026-12-18
