@@ -1,6 +1,6 @@
 # The snapshot of haskoin-store, the first user of warpy, so that they
 # build against the same packages: GHC 9.12.4.
-resolver: nightly-2026-11-07
+resolver: nightly-2026-12-18
 packages:
   - .
 extra-deps:
