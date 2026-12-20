@@ -8,6 +8,13 @@ same version.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Removed
+
+- The library no longer depends on `case-insensitive`, `network` nor `warp`, and
+  the tests no longer depend on `websockets`: none of them was imported.
+
 ## [0.1.0] - 2026-12-15
 
 ### Added
