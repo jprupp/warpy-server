@@ -69,16 +69,13 @@ library
     , async ==2.2.*
     , base >=4.20 && <5
     , bytestring >=0.11 && <0.13
-    , case-insensitive ==1.2.*
     , containers >=0.6 && <0.8
     , file-embed >=0.0.15 && <0.1
     , http-types >=0.12.4 && <0.13
-    , network >=3.1 && <3.3
     , streaming-commons >=0.2.2 && <0.3
     , text >=2.0 && <2.2
     , wai >=3.2.4 && <3.3
     , wai-websockets >=3.0.1 && <3.1
-    , warp ==3.4.*
     , warpy ==0.1.0
     , websockets ==0.13.*
     , zstd >=0.1.3 && <0.2
@@ -127,7 +124,6 @@ test-suite spec
     , warp-tls ==3.4.*
     , warpy
     , warpy-server
-    , websockets ==0.13.*
     , yaml ==0.11.*
     , zstd >=0.1.3 && <0.2
   default-language: GHC2024
