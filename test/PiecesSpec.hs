@@ -2,10 +2,9 @@
 -- how the server writes them.
 module PiecesSpec (spec) where
 
-import Control.Concurrent (threadDelay)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, readMVar, takeMVar)
 import Control.Exception (ErrorCall (..), finally, throwIO, try)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.ByteString.Lazy qualified as L
 import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.Text qualified as T
@@ -93,13 +92,23 @@ spec = around_ (\run -> timeout 10000000 run >>= maybe (expectationFailure "hung
       forM_ [1, 3] $ \n -> do
         now <- newIORef (0 :: Int)
         most <- newIORef 0
-        let busy = do
+        -- the first piece is read alone; the others come in groups of n, and
+        -- a piece waits until its whole group has started, so n are open
+        -- together if the reader allows n
+        counts <- mapM (const (newIORef (0 :: Int))) [0 .. 9 :: Int]
+        gates <- mapM (const newEmptyMVar) [0 .. 9 :: Int]
+        let busy 0 = plain "x"
+            busy i = do
               k <- atomicModifyIORef' now (\c -> (c + 1, c + 1))
               atomicModifyIORef' most (\m -> (max m k, ()))
-              threadDelay 2000
+              let g = (i - 1) `div` n
+                  size = min n (9 - (g * n))
+              started <- atomicModifyIORef' (counts !! g) (\c -> (c + 1, c + 1))
+              when (started == size) (putMVar (gates !! g) ())
+              readMVar (gates !! g)
               atomicModifyIORef' now (\c -> (c - 1, ()))
               plain "x"
-        (pull, _) <- openPieces (pieces n (replicate 10 busy))
+        (pull, _) <- openPieces (pieces n (map busy [0 .. 9]))
         pullAll pull (const (return ()))
         readIORef most `shouldReturn` n
     it "reads no further ahead than it is told, of the piece that it writes" $ do
