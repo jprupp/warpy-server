@@ -4,7 +4,12 @@ resolver: nightly-2026-12-18
 packages:
   - .
 extra-deps:
-  - warpy-0.1.0
+  # TEMPORARY: the owner's libraries at their master commits, which carry
+  # changes not yet on Hackage under the same version numbers. Replace each
+  # with its Hackage version when it is released, and the git inputs of
+  # flake.nix likewise.
+  - git: https://github.com/jprupp/warpy
+    commit: 7a5736e8160565b9a430d458c32b87961abc037c
 # For `stack --nix`: the one C library of the system that
 # the dependencies need is zlib, which the package zlib finds with
 # pkg-config (its flag pkg-config is on by default); websockets,
