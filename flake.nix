@@ -16,7 +16,7 @@
     # TEMPORARY: warpy at its master commit (see stack.yaml), which carries
     # changes not yet on Hackage under the same version number
     warpy = {
-      url = "github:jprupp/warpy/a3a43e0f72cfaa2f2bb16300bf0d5a4f42570cce";
+      url = "github:jprupp/warpy/e7b95d6db6fe56f161f551eea2296ee61aa877d3";
       flake = false;
     };
   };
