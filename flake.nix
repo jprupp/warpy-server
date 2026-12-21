@@ -13,10 +13,10 @@
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     # lib.haskellFlake, which makes the outputs
     tools.url = "github:jprupp/tools";
-    # the tag v0.1.0 of warpy, the version that stack.yaml takes from Hackage,
-    # until nixpkgs has it
+    # TEMPORARY: warpy at its master commit (see stack.yaml), which carries
+    # changes not yet on Hackage under the same version number
     warpy = {
-      url = "github:jprupp/warpy/v0.1.0";
+      url = "github:jprupp/warpy/7a5736e8160565b9a430d458c32b87961abc037c";
       flake = false;
     };
   };
