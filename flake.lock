@@ -41,17 +41,17 @@
     "warpy": {
       "flake": false,
       "locked": {
-        "lastModified": 1797896507,
-        "narHash": "sha256-b3sPVuM4whnD2csfpONXRfmHD2OW1wG34VwyFXkcrrM=",
+        "lastModified": 1797899752,
+        "narHash": "sha256-VM0ycMCND4rldso71aWT9uXwSD76Qrg3QqQ7OsIN6pM=",
         "owner": "jprupp",
         "repo": "warpy",
-        "rev": "e7b95d6db6fe56f161f551eea2296ee61aa877d3",
+        "rev": "90616846695bda9c532151e90fa6045dba3d91ca",
         "type": "github"
       },
       "original": {
         "owner": "jprupp",
         "repo": "warpy",
-        "rev": "e7b95d6db6fe56f161f551eea2296ee61aa877d3",
+        "rev": "90616846695bda9c532151e90fa6045dba3d91ca",
         "type": "github"
       }
     }

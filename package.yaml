@@ -1,5 +1,5 @@
 name: warpy-server
-version: 0.1.0
+version: 0.2.0
 synopsis: The server of warpy's JSON web APIs on Warp, with their documentation site
 description: |
   Serves the endpoints described with the package warpy on Warp: a router
@@ -47,7 +47,7 @@ dependencies:
   - bytestring >= 0.11 && < 0.13
   - text >= 2.0 && < 2.2
   # released together: the server reads the descriptions of this version
-  - warpy == 0.1.0
+  - warpy == 0.2.0
 library:
   source-dirs: src
   dependencies:
