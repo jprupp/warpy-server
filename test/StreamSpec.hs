@@ -10,10 +10,9 @@
 module StreamSpec (spec) where
 
 import Control.Monad (when)
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Bytewise.Json qualified as A
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -32,12 +31,12 @@ bound = 4096
 
 -- | A text of a thousand bytes, one item of a list or line.
 wordJson :: Json Text
-wordJson = jsonOf "Word" string E.text (A.withText "Word" return)
+wordJson = jsonOf "Word" string A.text (A.withText "Word" return)
 
 -- | The documentation of the hex in a field: the value whole.
 rawJson :: Json ByteString
 rawJson =
-  jsonOf "Raw" (object [field "result" string]) (const (E.pairs mempty)) (const (fail "documentation only"))
+  jsonOf "Raw" (object [field "result" string]) (const (A.pairs mempty)) (const (fail "documentation only"))
 
 longList, longLines :: Endpoint () (Stream Text)
 longList = get "A long list" (segment "list") (jsonList wordJson)

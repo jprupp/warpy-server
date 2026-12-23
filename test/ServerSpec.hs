@@ -5,13 +5,12 @@ import Control.Concurrent.Async (withAsync)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (bracket, throwIO)
 import Control.Monad (forM_, when)
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
-import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json qualified as A
+import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -91,7 +90,7 @@ rawGet port target = raw port methodGet target [] ""
 serversOf :: A.Value -> Maybe [A.Value]
 serversOf = \case
   A.Object o -> case KM.lookup "servers" o of
-    Just (A.Array xs) -> Just (foldr (:) [] xs)
+    Just (A.Array xs) -> Just xs
     _ -> Nothing
   _ -> Nothing
 
@@ -592,14 +591,14 @@ spec = do
             return . stream . pure $ do
               reading <- myThreadId
               return [if reading == asked then "same" else "other"]
-          oneJson = Json "Word" string (E.text . T.pack) (const (fail "not read")) []
+          oneJson = Json "Word" string (A.text . T.pack) (const (fail "not read")) []
           endpoint' = get "One" (segment "one") (jsonList oneJson)
       served [serve endpoint' one] $ \port -> do
         r <- rawGet port "/one"
         H.responseBody r `shouldBe` "[\"same\"]"
     it "of objects, each with a list inside, as one value" $ do
-      let word = Json "Word" string (E.text . T.pack) (const (fail "not read")) []
-          heightOf = Json "Height" string (\h -> E.pairs ("height" A..= (h :: Int))) (const (fail "not read")) []
+      let word = Json "Word" string (A.text . T.pack) (const (fail "not read")) []
+          heightOf = Json "Height" string (\h -> A.pairs ("height" A..= (h :: Int))) (const (fail "not read")) []
           form = InField "blocks" (ArrayOfParts (Headed heightOf "words" (ArrayOf word)))
           endpoint' = get "Nested" (segment "nested") (jsonStream (list word) form)
           pages () =
@@ -612,8 +611,8 @@ spec = do
                          <> "{\"height\":2,\"words\":[]},{\"height\":3,\"words\":[\"c\"]}]}"
                      )
     it "not of its form, from the first page, as an error" $ do
-      let word = Json "Word" string (E.text . T.pack) (const (fail "not read")) []
-          heightOf = Json "Height" string (\h -> E.pairs ("height" A..= (h :: Int))) (const (fail "not read")) []
+      let word = Json "Word" string (A.text . T.pack) (const (fail "not read")) []
+          heightOf = Json "Height" string (\h -> A.pairs ("height" A..= (h :: Int))) (const (fail "not read")) []
           endpoint' = get "Nested" (segment "nested") (jsonStream (list word) (Headed heightOf "words" (ArrayOf word)))
       served [serve endpoint' (\() -> return (stream [return [Inside "a"]]))] $ \port -> do
         r <- rawGet port "/nested"

@@ -111,10 +111,10 @@ where
 
 import Control.Exception (SomeAsyncException, SomeException, fromException, onException, throwIO, try)
 import Control.Exception qualified as Ex
-import Data.Aeson.Encoding qualified as E
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json qualified as J
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
 import Data.List (nub)
@@ -480,7 +480,7 @@ openApiOf s routes = openApi s.apiInfo s.errors (map (.described) routes)
 errorResponse :: Errors e -> e -> Wai.Response
 errorResponse errs e =
   let (st, hs, enc) = errorAnswer errs e
-   in Wai.responseLBS st ((hContentType, "application/json") : hs) (E.encodingToLazyByteString enc)
+   in Wai.responseLBS st ((hContentType, "application/json") : hs) (J.encodingToLazyByteString enc)
 
 -- | The application of routes, or what is wrong with them: two routes of
 -- one method and path, a request with two bodies, an OpenAPI file that

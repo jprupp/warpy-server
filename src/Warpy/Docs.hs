@@ -53,9 +53,9 @@ module Warpy.Docs
   )
 where
 
-import Data.Aeson.Encoding qualified as E
 import Data.ByteString (ByteString)
 import Data.ByteString.Lazy qualified as L
+import Data.Bytewise.Json qualified as J
 import Data.FileEmbed (embedFile, makeRelativeToProject)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -180,7 +180,7 @@ docsPage title fileUrl assets =
       "<script>",
       "window.ui = SwaggerUIBundle({",
       -- a string of JSON is one of JavaScript
-      "  url: " <> TE.decodeUtf8 (L.toStrict (E.encodingToLazyByteString (E.text fileUrl))) <> ",",
+      "  url: " <> TE.decodeUtf8 (J.encodeStrict fileUrl) <> ",",
       "  dom_id: \"#swagger-ui\",",
       "  deepLinking: true,",
       "  presets: [SwaggerUIBundle.presets.apis],",

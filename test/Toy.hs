@@ -74,14 +74,11 @@ module Toy
 where
 
 import Control.Exception (Exception, SomeException, fromException)
-import Data.Aeson (Encoding, Value, (.:), (.:?))
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
-import Data.Aeson.Key qualified as K
-import Data.Aeson.KeyMap qualified as KM
-import Data.Aeson.Types (Parser, parseMaybe)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.Bytewise.Json (Encoding, Parser, Value, parseMaybe, (.:), (.:?))
+import Data.Bytewise.Json qualified as A
+import Data.Bytewise.Json.KeyMap qualified as KM
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
@@ -146,11 +143,11 @@ itemJson =
         ]
     enc :: Item -> Encoding
     enc x =
-      E.pairs
-        ( E.pair "id" (E.word32 (let ItemId w = x.id in w))
-            <> E.pair "name" (E.text x.name)
-            <> E.pair "tags" (E.list E.text x.tags)
-            <> E.pair "price" (maybe E.null_ (E.integer . toInteger) x.price)
+      A.pairs
+        ( A.pair "id" (A.word32 (let ItemId w = x.id in w))
+            <> A.pair "name" (A.text x.name)
+            <> A.pair "tags" (A.list A.text x.tags)
+            <> A.pair "price" (maybe A.null_ (A.integer . toInteger) x.price)
         )
     dec = A.withObject "Item" $ \o ->
       Item
@@ -271,7 +268,7 @@ postNote =
       jsonOf
         "NoteId"
         (object [field "id" (hexString Nothing), field "new" boolean])
-        (\(new, n) -> E.pairs (E.pair "id" (E.text n) <> E.pair "new" (E.bool new)))
+        (\(new, n) -> A.pairs (A.pair "id" (A.text n) <> A.pair "new" (A.bool new)))
         (A.withObject "NoteId" (\o -> (,) <$> o .: "new" <*> o .: "id"))
 
 -- | An item of the long list.
@@ -290,7 +287,7 @@ numberJson =
   jsonOf
     "Number"
     (object [field "n" integer, field "square" integer])
-    (\x -> E.pairs (E.pair "n" (E.int x.n) <> E.pair "square" (E.int x.square)))
+    (\x -> A.pairs (A.pair "n" (A.int x.n) <> A.pair "square" (A.int x.square)))
     (A.withObject "Number" (\o -> Number <$> o .: "n" <*> o .: "square"))
 
 -- | @GET \/numbers?count=100000@: a long list, sent in pieces.
@@ -324,7 +321,7 @@ instance Exception ToyError
 toyErrors :: Errors ToyError
 toyErrors =
   Errors
-    { encode = \e -> (statusOf e, extra e, E.pairs (fields e)),
+    { encode = \e -> (statusOf e, extra e, A.pairs (fields e)),
       decode = \_ v -> parseMaybe dec v,
       caught = fromException,
       param = \case
@@ -372,11 +369,11 @@ toyErrors =
       UserError m -> pair2 "user-error" m
       ServerError -> pair2 "server-error" "Server error"
       TooLarge -> pair2 "request-too-large" "Request too large"
-      Conflict xs -> pair2 "multiple-tx-index" "Multiple txs match that index" <> E.pair "txids" (E.list E.text xs)
+      Conflict xs -> pair2 "multiple-tx-index" "Multiple txs match that index" <> A.pair "txids" (A.list A.text xs)
       WrongMethod _ -> pair2 "method-not-allowed" "Method not allowed"
       Busy -> pair2 "server-busy" "Server busy"
-    pair2 :: Text -> Text -> E.Series
-    pair2 e m = E.pair "error" (E.text e) <> E.pair "message" (E.text m)
+    pair2 :: Text -> Text -> A.Series
+    pair2 e m = A.pair "error" (A.text e) <> A.pair "message" (A.text m)
     dec :: Value -> Parser ToyError
     dec = A.withObject "Error" $ \o -> do
       e <- o .: "error"
@@ -417,10 +414,10 @@ healthJson =
         ]
     )
     ( \h ->
-        E.pairs
-          ( E.pair "ok" (E.bool h.ok)
-              <> E.pair "height" (maybe E.null_ (E.integer . toInteger) h.height)
-              <> E.pair "problems" (E.list E.text h.problems)
+        A.pairs
+          ( A.pair "ok" (A.bool h.ok)
+              <> A.pair "height" (maybe A.null_ (A.integer . toInteger) h.height)
+              <> A.pair "problems" (A.list A.text h.problems)
           )
     )
     (A.withObject "Health" (\o -> Health <$> o .: "ok" <*> o .: "height" <*> o .: "problems"))
@@ -485,12 +482,12 @@ balancesJson net =
         object [field "final_balance" count, field "n_tx" count]
     count = integerBetween (Just 0) Nothing
     enc m =
-      E.dict
-        (E.text . (address net).render)
+      A.dict
+        (A.text . (address net).render)
         ( \b ->
-            E.pairs
-              ( E.pair "final_balance" (E.integer (toInteger b.finalBalance))
-                  <> E.pair "n_tx" (E.integer (toInteger b.txs))
+            A.pairs
+              ( A.pair "final_balance" (A.integer (toInteger b.finalBalance))
+                  <> A.pair "n_tx" (A.integer (toInteger b.txs))
               )
         )
         Map.foldrWithKey
@@ -499,7 +496,7 @@ balancesJson net =
       Map.fromList
         <$> mapM
           ( \(k, v) -> do
-              a <- either (fail . T.unpack) return ((address net).parse (K.toText k))
+              a <- either (fail . T.unpack) return ((address net).parse k)
               b <- A.withObject "Balance" (\x -> Balance <$> x .: "final_balance" <*> x .: "n_tx") v
               return (a, b)
           )
@@ -549,7 +546,7 @@ txJson =
   jsonOf
     "Tx"
     (object [field "hash" (hexString Nothing), field "size" integer])
-    (\t -> E.pairs (E.pair "hash" (E.text t.txid) <> E.pair "size" (E.int t.size)))
+    (\t -> A.pairs (A.pair "hash" (A.text t.txid) <> A.pair "size" (A.int t.size)))
     (A.withObject "Tx" (\o -> TxJson <$> o .: "hash" <*> o .: "size"))
 
 -- | @GET \/compat\/rawtx\/{txid}?format=hex@: JSON, or hexadecimal text when
@@ -614,20 +611,20 @@ dbStatsJson = jsonOf "DbStats" schema enc dec
                 object [field "name" string, field "live_data" count, field "files_by_level" (array count)]
             )
         ]
-    nat = E.integer . toInteger
-    mnat = maybe E.null_ nat
+    nat = A.integer . toInteger
+    mnat = maybe A.null_ nat
     enc s =
-      E.pairs
-        ( E.pair "time" (nat s.time)
-            <> E.pair "cache" (cacheOf s.cache)
-            <> E.pair "families" (E.list family s.families)
+      A.pairs
+        ( A.pair "time" (nat s.time)
+            <> A.pair "cache" (cacheOf s.cache)
+            <> A.pair "families" (A.list family s.families)
         )
-    cacheOf c = E.pairs (E.pair "capacity" (mnat c.capacity) <> E.pair "usage" (mnat c.usage))
+    cacheOf c = A.pairs (A.pair "capacity" (mnat c.capacity) <> A.pair "usage" (mnat c.usage))
     family f =
-      E.pairs
-        ( E.pair "name" (E.text f.name)
-            <> E.pair "live_data" (mnat f.liveData)
-            <> E.pair "files_by_level" (E.list mnat f.filesByLevel)
+      A.pairs
+        ( A.pair "name" (A.text f.name)
+            <> A.pair "live_data" (mnat f.liveData)
+            <> A.pair "files_by_level" (A.list mnat f.filesByLevel)
         )
     dec = A.withObject "DbStats" $ \o ->
       DbStats
@@ -661,7 +658,7 @@ subscribeJson =
   jsonOf
     "Subscribe"
     (object [field "subscribe" (array string)])
-    (\(Subscribe ts) -> E.pairs (E.pair "subscribe" (E.list E.text ts)))
+    (\(Subscribe ts) -> A.pairs (A.pair "subscribe" (A.list A.text ts)))
     (A.withObject "Subscribe" (\o -> Subscribe <$> o .: "subscribe"))
 
 -- | An event in JSON.
@@ -670,7 +667,7 @@ eventJson =
   jsonOf
     "Event"
     (object [field "topic" string, field "seq" integer])
-    (\e -> E.pairs (E.pair "topic" (E.text e.topic) <> E.pair "seq" (E.int e.seq)))
+    (\e -> A.pairs (A.pair "topic" (A.text e.topic) <> A.pair "seq" (A.int e.seq)))
     (A.withObject "Event" (\o -> Event <$> o .: "topic" <*> o .: "seq"))
 
 -- | @\/events@, a WebSocket: the client subscribes to topics, and the

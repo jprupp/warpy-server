@@ -9,7 +9,7 @@ version:        0.2.0
 synopsis:       The server of warpy's JSON web APIs on Warp, with their documentation site
 description:    Serves the endpoints described with the package warpy on Warp: a router
                 over a trie of path segments, typed handlers in IO, responses encoded from
-                aeson's Encoding and long lists streamed in constant memory, WebSocket
+                bytewise's Encoding and long lists streamed in constant memory, WebSocket
                 endpoints on the same router, a hook through which an application admits,
                 times and logs requests by route, and by default the OpenAPI file of the
                 API, as JSON, and a page that shows it with Swagger UI, vendored so that
@@ -67,10 +67,10 @@ library
       OverloadedStrings
   ghc-options: -Wall -Wcompat -Wredundant-constraints
   build-depends:
-      aeson ==2.2.*
-    , async ==2.2.*
+      async ==2.2.*
     , base >=4.20 && <5
     , bytestring >=0.11 && <0.13
+    , bytewise ==0.1.*
     , containers >=0.6 && <0.8
     , file-embed >=0.0.15 && <0.1
     , http-types >=0.12.4 && <0.13
@@ -109,10 +109,10 @@ test-suite spec
       hspec-discover:hspec-discover
   build-depends:
       QuickCheck >=2.14 && <2.18
-    , aeson ==2.2.*
     , async ==2.2.*
     , base >=4.20 && <5
     , bytestring >=0.11 && <0.13
+    , bytewise ==0.1.*
     , containers >=0.6 && <0.8
     , directory ==1.3.*
     , hspec ==2.11.*
@@ -144,9 +144,9 @@ benchmark compression
       OverloadedStrings
   ghc-options: -Wall -Wcompat -Wredundant-constraints -rtsopts
   build-depends:
-      aeson ==2.2.*
-    , base >=4.20 && <5
+      base >=4.20 && <5
     , bytestring >=0.11 && <0.13
+    , bytewise ==0.1.*
     , http-types >=0.12.4 && <0.13
     , text >=2.0 && <2.2
     , wai >=3.2.4 && <3.3

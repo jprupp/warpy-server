@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Needs warpy 0.2.0 (released with it under the same version).
+- JSON is written and read with `Data.Bytewise.Json` of bytewise, as in warpy,
+  in place of aeson. The bytes written are the same.
 - The head, the first piece and the end of an answer in pieces go out together,
   so an answer of one piece takes one send where it took three.
 - `openPieces` of `Warpy.Server.Pieces` gives a `PieceRead`, which says which

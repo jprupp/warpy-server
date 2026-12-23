@@ -35,9 +35,8 @@ threaded runtime (`-threaded`).
 
 import Control.Concurrent (forkIO, newEmptyMVar, putMVar, takeMVar)
 import Control.Exception (Exception, fromException, throwIO)
-import Data.Aeson ((.:))
-import Data.Aeson qualified as A
-import Data.Aeson.Encoding qualified as E
+import Data.Bytewise.Json ((.:), (.=))
+import Data.Bytewise.Json qualified as J
 import Data.Text (Text)
 import Data.Word (Word32)
 import Network.HTTP.Types (status400, status404, status405, status500)
@@ -54,8 +53,8 @@ greetingJson =
   jsonOf
     "Greeting"
     (object [field "name" string, field "times" (integerBetween (Just 0) (Just 4294967295))])
-    (\g -> E.pairs (E.pair "name" (E.text g.name) <> E.pair "times" (E.word32 g.times)))
-    (A.withObject "Greeting" (\o -> Greeting <$> o .: "name" <*> o .: "times"))
+    (\g -> J.pairs ("name" .= g.name <> "times" .= g.times))
+    (J.withObject "Greeting" (\o -> Greeting <$> o .: "name" <*> o .: "times"))
 
 -- | The input of the endpoint: a capture and a parameter with a default.
 data Greet = Greet {name :: Text, times :: Word32}
@@ -89,9 +88,9 @@ apiErrors =
         BadParam m -> (status400, [], message m)
         NotAllowed -> (status405, [], message "method not allowed")
         Internal -> (status500, [], message "server error"),
-      decode = \st v -> case (st, A.fromJSON v) of
-        (_, A.Error _) -> Nothing
-        (s, A.Success m)
+      decode = \st v -> case (st, J.parseMaybe J.parseJSON v) of
+        (_, Nothing) -> Nothing
+        (s, Just m)
           | s == status404 -> Just NotFound
           | s == status405 -> Just NotAllowed
           | s == status500 -> Just Internal
@@ -105,7 +104,7 @@ apiErrors =
       headers = []
     }
   where
-    message = E.text
+    message = J.text
 
 main :: IO ()
 main = do

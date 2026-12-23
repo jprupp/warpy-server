@@ -1,5 +1,22 @@
 {
   "nodes": {
+    "bytewise": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1797977779,
+        "narHash": "sha256-1lSJmI7HpbU1JhZO7m3V1BvMb4alX9b5Na4A9RqHpXA=",
+        "owner": "jprupp",
+        "repo": "bytewise",
+        "rev": "23be95351e6ea19a3ef651266c88c7c7e7a04fe8",
+        "type": "github"
+      },
+      "original": {
+        "owner": "jprupp",
+        "repo": "bytewise",
+        "rev": "23be95351e6ea19a3ef651266c88c7c7e7a04fe8",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1797538450,
@@ -18,6 +35,7 @@
     },
     "root": {
       "inputs": {
+        "bytewise": "bytewise",
         "nixpkgs": "nixpkgs",
         "tools": "tools",
         "warpy": "warpy"
