@@ -14,7 +14,7 @@ import Data.IORef (atomicModifyIORef', newIORef, readIORef)
 import Data.Maybe (isNothing)
 import Data.Text qualified as T
 import Network.HTTP.Client qualified as H
-import Network.HTTP.Types (status200)
+import Network.HTTP.Types (hAcceptEncoding, status200)
 import Network.Socket qualified as S
 import Network.Wai.Handler.Warp qualified as Warp
 import Network.Wai.Handler.Warp.Internal qualified as WarpI
@@ -67,10 +67,14 @@ withServed act = do
 -- string a send. The pieces are given an action that waits for the next
 -- send: the first call for the first, and so on.
 sends :: (IO () -> Pieces) -> IO [B.ByteString]
-sends ps = do
+sends ps = sendsOf (Outgoing status200 [] . InPieces . ps)
+
+-- | 'sends' of any answer, to a client that reads no compressed one.
+sendsOf :: (IO () -> Outgoing) -> IO [B.ByteString]
+sendsOf answer = do
   sent <- newIORef []
   gone <- newChan
-  let reply () = return (Outgoing status200 [] (InPieces (ps (readChan gone))))
+  let reply () = return (answer (readChan gone))
       noted sock = do
         (client, from) <- S.accept sock
         conn <- WarpI.socketConnection Warp.defaultSettings client
@@ -86,7 +90,8 @@ sends ps = do
     withAsync (WarpI.runSettingsConnection Warp.defaultSettings (noted sock) app) $ \_ -> do
       mgr <- H.newManager H.defaultManagerSettings
       req <- H.parseRequest ("http://127.0.0.1:" <> show port <> "/item/best")
-      answered <- timeout 10000000 (H.httpLbs req mgr)
+      -- an empty header: the client asks for no compression
+      answered <- timeout 10000000 (H.httpLbs req {H.requestHeaders = [(hAcceptEncoding, "")]} mgr)
       when (isNothing answered) (fail "a piece waits for a send that is not made")
       reverse <$> readIORef sent
 
@@ -153,6 +158,18 @@ spec = around_ (\run -> timeout 10000000 run >>= maybe (expectationFailure "hung
       let listed ps = (pieces 1 ps) {before = "[", between = ",", after = "]"}
       got <- sends $ \waitSent -> listed [plain "", waitSent >> plain "", plain "a", waitSent >> plain "", plain ""]
       map bodyIn got `shouldBe` ["[", "a", "]"]
+    it "is in no more sends than its length needs" $ do
+      -- a list of so many bytes: its items have 97, two quotes and a comma
+      let items size = replicate (size `div` 100) (T.replicate 97 "a")
+          listed = (jsonList (aeson "Letters" string)).send
+          sizes = [100, 14000, 26000, 50000]
+          -- the head goes with the first 14 kB, a longer chunk goes alone,
+          -- and the end of a chunked body follows it
+          counts = [1, 1, 3, 3]
+      whole <- mapM (\size -> length <$> sendsOf (\_ -> listed (streamOf (items size)))) sizes
+      whole `shouldBe` counts
+      paged <- mapM (\size -> length <$> sendsOf (\_ -> listed (stream (replicate 3 (return (items size)))))) sizes
+      paged `shouldBe` map (3 *) counts
     it "throws what a piece throws, once the pieces before it are given" $ do
       (pull, _) <- openPieces (pieces 2 [plain "[1", plain "2", broken, plain "3"])
       a <- pull
