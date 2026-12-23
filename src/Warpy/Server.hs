@@ -552,35 +552,44 @@ application s routes
       | otherwise = [r.info.method]
     addAllow ms = Wai.mapResponseHeaders (("Allow", BS.intercalate ", " ms) :)
     paramError = errorResponse s.errors . s.errors.param
-    handle r caps req respond = do
-      early <- if s.readBodyFirst then Just <$> readBody r req else return Nothing
-      case early of
-        Just (Left err) -> respond (paramError err)
-        _ -> do
-          let earlyBody = case early of
-                Just (Right body) -> body
-                _ -> Nothing
-              query = queryOf req <> formOf req earlyBody
-              unknown = nub [k | (k, _) <- query, k `notElem` r.accepted]
-          if s.refuseUnknown && not (null unknown) && (s.readBodyFirst || not (isForm req))
-            then respond (paramError (Unknown unknown r.accepted))
-            else s.around r.meta r.info req respond $ \ctx respond' -> do
-              late <- maybe (readBody r req) return early
-              case late of
-                Left err -> respond' (paramError err)
-                Right body -> do
-                  let query' = queryOf req <> formOf req body
-                      unknown' = nub [k | (k, _) <- query', k `notElem` r.accepted]
-                      incoming =
-                        Incoming
-                          { captures = caps,
-                            query = query',
-                            headers = Wai.requestHeaders req,
-                            bodyBytes = if isForm req then Nothing else body
-                          }
-                  if s.refuseUnknown && not (null unknown')
-                    then respond' (paramError (Unknown unknown' r.accepted))
-                    else run r ctx incoming req respond'
+    handle r caps req respond =
+      if s.readBodyFirst
+        then
+          readWhole >>= \case
+            Left err -> respond (paramError err)
+            Right incoming -> s.around r.meta r.info req respond $ \ctx respond' -> run r ctx incoming req respond'
+        else case if form then Nothing else refusedQuery of
+          Just err -> respond (paramError err)
+          Nothing -> s.around r.meta r.info req respond $ \ctx respond' ->
+            readWhole >>= \case
+              Left err -> respond' (paramError err)
+              Right incoming -> run r ctx incoming req respond'
+      where
+        -- whether the body of the request is a form of parameters
+        form = s.readsForm (Wai.requestMethod req) (lookup hContentType (Wai.requestHeaders req))
+        queried = queryOf req
+        refusedQuery = refused queried
+        refused query = case nub [k | (k, _) <- query, k `notElem` r.accepted] of
+          unknown | s.refuseUnknown, not (null unknown) -> Just (Unknown unknown r.accepted)
+          _ -> Nothing
+        -- the request with the body that the route reads, a form or its own,
+        -- within its limit; or what it is refused for
+        readWhole = do
+          body <- case if form then Just s.maxFormBytes else r.bodyLimit of
+            Nothing -> return (Right Nothing)
+            Just most -> maybe (Left (BodyTooLarge most)) (Right . Just) <$> readUpTo most req
+          return $ do
+            read' <- body
+            let fields = maybe [] (textPairs . parseQueryText . L.toStrict) read'
+                query = if form then queried <> fields else queried
+            maybe (Right ()) Left (if form then refused query else refusedQuery)
+            return
+              Incoming
+                { captures = caps,
+                  query,
+                  headers = Wai.requestHeaders req,
+                  bodyBytes = if form then Nothing else read'
+                }
     run r ctx incoming req respond = case r.action of
       Http f -> case f ctx incoming of
         Left err -> respond (paramError err)
@@ -649,17 +658,6 @@ application s routes
     failed ex respond = case s.errors.caught ex of
       Just e -> respond (errorResponse s.errors e)
       Nothing -> s.errors.internal ex >>= respond . errorResponse s.errors
-    -- whether the body of a request is a form of parameters
-    isForm req = s.readsForm (Wai.requestMethod req) (lookup hContentType (Wai.requestHeaders req))
-    -- the body that the route reads, within its limit: a form, or its own
-    readBody r req =
-      let limit = if isForm req then Just s.maxFormBytes else r.bodyLimit
-       in case limit of
-            Nothing -> return (Right Nothing)
-            Just most -> maybe (Left (BodyTooLarge most)) (Right . Just) <$> readUpTo most req
-    formOf req = \case
-      Just bytes | isForm req -> textPairs (parseQueryText (L.toStrict bytes))
-      _ -> []
     queryOf req = textPairs [(utf8 k, utf8 <$> v) | (k, v) <- Wai.queryString req]
     utf8 = TE.decodeUtf8With lenientDecode
     textPairs kvs = [(k, fromMaybe "" v) | (k, v) <- kvs]
