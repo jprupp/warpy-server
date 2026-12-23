@@ -16,7 +16,6 @@ import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Yaml qualified as Y
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats)
 import Network.HTTP.Client qualified as H
 import Network.HTTP.Types
@@ -446,18 +445,12 @@ spec = do
       lookup hCacheControl (H.responseHeaders bundle) `shouldBe` Just "public, max-age=31536000, immutable"
       licence <- rawGet port "/docs/swagger-ui-5.36.0/LICENSE"
       L.toStrict (H.responseBody licence) `shouldSatisfy` BS.isInfixOf "Apache License"
-    it "serves the same file as JSON and YAML" $ withToy id $ \_ port _ -> do
-      j <- rawGet port "/docs/openapi.json"
-      y <- rawGet port "/docs/openapi.yaml"
-      let fromJson = A.decode @A.Value (H.responseBody j)
-          fromYaml = either (const Nothing) Just (Y.decodeEither' @A.Value (L.toStrict (H.responseBody y)))
-      fromJson `shouldSatisfy` (/= Nothing)
-      fromYaml `shouldBe` fromJson
     it "sends the requests of the page to the root of the API, relative to the file" $ withToy id $ \_ port _ -> do
       j <- rawGet port "/docs/openapi.json"
       (serversOf =<< A.decode (H.responseBody j)) `shouldBe` Just [A.object [("url", "../")]]
     it "serves at the paths of a site that it replaces, as haskoin-store's" $ do
-      let storePaths = DocsPaths {page = [], json = ["openapi.json"], yaml = Just ["swagger.yaml"], assets = []}
+      let older = [["swagger.yaml"], ["old", "api.json"]]
+          storePaths = DocsPaths {page = [], json = ["openapi.json"], alsoJson = older, assets = []}
       withToy (\s -> s {docs = Just storePaths}) $ \_ port _ -> do
         page <- rawGet port "/"
         H.responseStatus page `shouldBe` status200
@@ -465,14 +458,20 @@ spec = do
         L.toStrict (H.responseBody page) `shouldSatisfy` BS.isInfixOf "href=\"swagger-ui-5.36.0/swagger-ui.css\""
         j <- rawGet port "/openapi.json"
         (serversOf =<< A.decode (H.responseBody j)) `shouldBe` Just [A.object [("url", "./")]]
+        lookup hContentType (H.responseHeaders j) `shouldBe` Just "application/json"
+        -- an old address of the file answers the same bytes, as JSON
         y <- rawGet port "/swagger.yaml"
-        (H.responseStatus y, lookup hContentType (H.responseHeaders y)) `shouldBe` (status200, Just "application/yaml")
-        old <- rawGet port "/docs/openapi.yaml"
-        H.responseStatus old `shouldBe` status404
+        (H.responseStatus y, lookup hContentType (H.responseHeaders y)) `shouldBe` (status200, Just "application/json")
+        H.responseBody y `shouldBe` H.responseBody j
+        -- one in a folder names the root of the API from there
+        deep <- rawGet port "/old/api.json"
+        (serversOf =<< A.decode (H.responseBody deep)) `shouldBe` Just [A.object [("url", "../")]]
+        gone <- rawGet port "/docs/openapi.json"
+        H.responseStatus gone `shouldBe` status404
         css <- rawGet port "/swagger-ui-5.36.0/swagger-ui.css"
         H.responseStatus css `shouldBe` status200
     it "reads the file from another folder by a relative address" $ do
-      let apart = DocsPaths {page = ["docs"], json = ["openapi.json"], yaml = Nothing, assets = ["static"]}
+      let apart = DocsPaths {page = ["docs"], json = ["openapi.json"], alsoJson = [], assets = ["static"]}
       withToy (\s -> s {docs = Just apart}) $ \_ port _ -> do
         page <- rawGet port "/docs/"
         let shown = L.toStrict (H.responseBody page)
@@ -480,8 +479,6 @@ spec = do
         shown `shouldSatisfy` BS.isInfixOf "href=\"../static/swagger-ui-5.36.0/swagger-ui.css\""
         css <- rawGet port "/static/swagger-ui-5.36.0/swagger-ui.css"
         H.responseStatus css `shouldBe` status200
-        yaml <- rawGet port "/docs/openapi.yaml"
-        H.responseStatus yaml `shouldBe` status404
   describe "a handler's failure" $ do
     it "is answered with the API's error that the handler threw" $ withToy id $ \_ port _ -> do
       r <- rawGet port "/items?offset=20000"

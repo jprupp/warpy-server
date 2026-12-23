@@ -8,14 +8,16 @@
 -- Stability   : experimental
 -- Portability : POSIX
 --
--- The documentation site of an API: its OpenAPI file, as JSON and YAML, and
--- a page that shows it with Swagger UI. The server of the API serves it at
+-- The documentation site of an API: its OpenAPI file, as JSON, and a page
+-- that shows it with Swagger UI. The server of the API serves it at
 -- paths that the application chooses, a t'DocsPaths': under @\/docs\/@ by
 -- default, or where an older site had them, so that the links to it keep
--- working. For example, a page at @\/@ and a YAML file at @\/swagger.yaml@:
+-- working. For example, a page at @\/@, its file at @\/openapi.json@, and the
+-- same file at @\/swagger.yaml@, where readers of an older site ask for it
+-- (JSON is YAML too):
 --
 -- @
--- DocsPaths {page = [], json = [\"openapi.json\"], yaml = Just [\"swagger.yaml\"], assets = []}
+-- DocsPaths {page = [], json = [\"openapi.json\"], alsoJson = [[\"swagger.yaml\"]], assets = []}
 -- @
 --
 -- = Offline, from the package
@@ -60,7 +62,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Network.HTTP.Types (hCacheControl, hContentType, hLocation, methodGet, methodHead, status200, status301)
 import Network.Wai qualified as Wai
-import Warpy.OpenApi (openApiJson, openApiYaml)
+import Warpy.OpenApi (openApiJson)
 import Warpy.Tree (Tree (..))
 
 -- | The version of the vendored Swagger UI.
@@ -75,8 +77,9 @@ data DocsPaths = DocsPaths
     page :: ![Text],
     -- | the OpenAPI file as JSON, which the page reads
     json :: ![Text],
-    -- | the same file as YAML, if it is served
-    yaml :: !(Maybe [Text]),
+    -- | other paths that answer the same file, also as JSON, such as those
+    -- that an older site had: @[]@ for none
+    alsoJson :: ![[Text]],
     -- | the folder under which the folder of the assets goes, named with
     -- the version of Swagger UI
     assets :: ![Text]
@@ -84,17 +87,15 @@ data DocsPaths = DocsPaths
   deriving stock (Eq, Show)
 
 -- | Everything under one path: @docsUnder [\"docs\"]@ is the page at
--- @\/docs\/@, @\/docs\/openapi.json@, @\/docs\/openapi.yaml@ and the
--- assets under @\/docs\/swagger-ui-5.36.0\/@.
+-- @\/docs\/@, @\/docs\/openapi.json@ and the assets under @\/docs\/swagger-ui-5.36.0\/@.
 docsUnder :: [Text] -> DocsPaths
-docsUnder p = DocsPaths p (p <> ["openapi.json"]) (Just (p <> ["openapi.yaml"])) p
+docsUnder p = DocsPaths p (p <> ["openapi.json"]) [] p
 
 -- | The documentation of an API, made when the server starts.
 data Site = Site
   { paths :: !DocsPaths,
-    json :: !L.ByteString,
-    -- | the YAML, if it is served
-    yaml :: !(Maybe L.ByteString),
+    -- | the OpenAPI file, by the path that answers it
+    files :: ![([Text], L.ByteString)],
     page :: !L.ByteString
   }
 
@@ -103,8 +104,7 @@ site :: DocsPaths -> Text -> Tree -> Site
 site ps title tree =
   Site
     { paths = ps,
-      json = openApiJson (served ps.json),
-      yaml = openApiYaml . served <$> ps.yaml,
+      files = [(p, openApiJson (served p)) | p <- ps.json : ps.alsoJson],
       page = docsPage title (relative ps.page ps.json) (relative ps.page (assetsOf ps))
     }
   where
@@ -140,8 +140,7 @@ answerDocs s req
   | path == s.paths.page && not (null path) =
       Just (Wai.responseLBS status301 [(hLocation, Wai.rawPathInfo req <> "/")] "")
   | path == s.paths.page || path == s.paths.page <> [""] = Just (html s.page)
-  | path == s.paths.json = Just (file "application/json" s.json)
-  | Just path == s.paths.yaml, Just y <- s.yaml = Just (file "application/yaml" y)
+  | Just j <- lookup path s.files = Just (Wai.responseLBS status200 [(hContentType, "application/json")] j)
   | otherwise = case splitAt (length dir) path of
       (d, [name]) | d == dir -> asset name
       _ -> Nothing
@@ -149,7 +148,6 @@ answerDocs s req
     path = Wai.pathInfo req
     dir = assetsOf s.paths
     html = Wai.responseLBS status200 [(hContentType, "text/html; charset=utf-8")]
-    file ct = Wai.responseLBS status200 [(hContentType, ct)]
     asset = \case
       "swagger-ui-bundle.js" -> Just (immutable "text/javascript; charset=utf-8" bundleJs)
       "swagger-ui.css" -> Just (immutable "text/css; charset=utf-8" bundleCss)

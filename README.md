@@ -5,7 +5,7 @@ It is the server half of [warpy](https://github.com/jprupp/warpy), where an
 endpoint is a plain Haskell value. Read for a client, that value is a typed
 call. Read here, it is a route with a typed handler. The same value also
 becomes an operation of the API's OpenAPI 3.1 file, which this package serves
-by default: as JSON, as YAML, and as a Swagger UI page that works offline.
+by default: as JSON, and as a Swagger UI page that works offline.
 
 You write a list of routes, each an endpoint and an `IO` function:
 
@@ -128,7 +128,7 @@ main = do
 ```
 
 While it runs, `http://127.0.0.1:8080/docs/` shows the API, and
-`/docs/openapi.json` and `/docs/openapi.yaml` are its OpenAPI file.
+`/docs/openapi.json` is its OpenAPI file.
 
 ## When a handler fails
 
@@ -184,10 +184,11 @@ While it runs, `http://127.0.0.1:8080/docs/` shows the API, and
   in the methods whose body HTTP gives a meaning (`readsForm`).
   `formsInAnyMethod` also reads the forms of a `GET`.
 - **WebSocket endpoints** with typed messages each way, on the same router.
-- **Documentation site.** The OpenAPI file as JSON and YAML, and a Swagger UI
-  page embedded in the library (`swaggerUiVersion`), at paths that the
-  application chooses (`DocsPaths`). It can take the place of a hand-written
-  site at the addresses its readers know.
+- **Documentation site.** The OpenAPI file as JSON, and a Swagger UI page
+  embedded in the library (`swaggerUiVersion`), at paths that the application
+  chooses (`DocsPaths`). It can take the place of a hand-written site at the
+  addresses its readers know: `alsoJson` lists other paths that answer the
+  same file.
 - **Cross-origin requests.** The router answers a browser's preflight
   (`OPTIONS`) itself, for the paths that have routes, when the setting
   `answersOptions` is set, with the methods of the path and the headers of

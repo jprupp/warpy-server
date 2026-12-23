@@ -7,8 +7,8 @@ description: |
   aeson's Encoding and long lists streamed in constant memory, WebSocket
   endpoints on the same router, a hook through which an application admits,
   times and logs requests by route, and by default the OpenAPI file of the
-  API, as JSON and YAML, and a page that shows it with Swagger UI, vendored
-  so that it works offline, at paths the application may choose. Swagger
+  API, as JSON, and a page that shows it with Swagger UI, vendored so that
+  it works offline, at paths the application may choose. Swagger
   UI is Apache-2.0: its licence and notice are in data/swagger-ui. Please
   see the README on GitHub at <https://github.com/jprupp/warpy-server#readme>;
   the design of both packages is in warpy's DESIGN.md.
@@ -92,7 +92,6 @@ tests:
       # a server of TLS for the tests of the client over TLS, with the
       # certificates of test/data; the library leaves TLS to the application
       - warp-tls ^>= 3.4
-      - yaml ^>= 0.11
       - zstd ^>= 0.1.3
 benchmarks:
   # The cost of each coding and level of Warpy.Compression on files of

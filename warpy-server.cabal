@@ -12,8 +12,8 @@ description:    Serves the endpoints described with the package warpy on Warp: a
                 aeson's Encoding and long lists streamed in constant memory, WebSocket
                 endpoints on the same router, a hook through which an application admits,
                 times and logs requests by route, and by default the OpenAPI file of the
-                API, as JSON and YAML, and a page that shows it with Swagger UI, vendored
-                so that it works offline, at paths the application may choose. Swagger
+                API, as JSON, and a page that shows it with Swagger UI, vendored so that
+                it works offline, at paths the application may choose. Swagger
                 UI is Apache-2.0: its licence and notice are in data/swagger-ui. Please
                 see the README on GitHub at <https://github.com/jprupp/warpy-server#readme>;
                 the design of both packages is in warpy's DESIGN.md.
@@ -124,7 +124,6 @@ test-suite spec
     , warp-tls ==3.4.*
     , warpy
     , warpy-server
-    , yaml ==0.11.*
     , zstd >=0.1.3 && <0.2
   default-language: GHC2024
 
