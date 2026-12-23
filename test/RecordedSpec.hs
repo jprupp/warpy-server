@@ -17,8 +17,14 @@
 --
 -- A line of a file is the name of its section, what went in and what came
 -- out, as Haskell shows them. The inputs are those of this module. Another
--- way to write or read JSON changes the three functions at its top, and not
--- the files.
+-- way to write or read JSON changes the four functions at its top, and not
+-- the files. Only the wording of a refusal may change: it stands in the
+-- section @bodies@ alone, and the section @statuses@ holds the rest of those
+-- answers.
+--
+-- Long bytes are shown as parts, each with how many times it stands there
+-- ('repeats'). Every document and body is read in one chunk and also cut into
+-- many ('cuts'), and a line holds one outcome for all of them.
 --
 -- To make a file again, delete it and run this module in the folder of the
 -- package: it writes the file and fails, saying so. Read the difference
@@ -31,9 +37,12 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Builder qualified as B
 import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
+import Data.Containers.ListUtils (nubOrd)
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Semigroup (stimes)
+import Data.String (IsString)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -61,6 +70,10 @@ decoded = decodeJson
 doublesJson :: Json [Double]
 doublesJson = aeson "Doubles" (array number)
 
+-- | An item with its JSON at hand.
+atHand :: Json a -> a -> Encoded a
+atHand j x = Encoded (B.lazyByteString (encoded j x)) x
+
 spec :: Spec
 spec = do
   describe "what is written" (recorded "test/data/written.txt" written)
@@ -75,11 +88,19 @@ recorded file sections = beforeAll linesOfFile $ do
   forM_ sections $ \(name, make) -> it name $ \old -> do
     now <- make
     let earlier = filter ((== name) . takeWhile (/= ' ')) old
-    [(was, is) | (was, is) <- zip earlier now, was /= is] `shouldBe` []
+    let differ = [(was, is) | (was, is) <- zip earlier now, was /= is]
+    unless (null differ) . expectationFailure . unlines $
+      (show (length differ) <> " lines differ, the first of them:") : concatMap apart (take 10 differ)
     length now `shouldBe` length earlier
   it "has no other sections" $ \old ->
     filter ((`notElem` map fst sections) . takeWhile (/= ' ')) old `shouldBe` []
   where
+    -- Two lines from a little before where they part. (hspec's own comparison
+    -- of long lines takes gigabytes.)
+    apart (was, is) =
+      let same = length (takeWhile id (zipWith (==) was is))
+          part = take 200 . drop (same - 60)
+       in [take 60 was, "  was: " <> part was, "  is:  " <> part is]
     linesOfFile = do
       there <- doesFileExist file
       unless there $ do
@@ -90,6 +111,43 @@ recorded file sections = beforeAll linesOfFile $ do
 -- | A line of a section: what went in, and what came out.
 line :: (Show a, Show b) => String -> a -> b -> String
 line name x y = unwords [name, showsPrec 11 x "", showsPrec 11 y ""]
+
+-- | Bytes as parts and how many times each stands there, for a line that a
+-- person can read: a part of up to 40 bytes that fills 64 or more by
+-- repeating is given once.
+repeats :: L.ByteString -> [(Int, ByteString)]
+repeats = go 0 . L.toStrict
+  where
+    go plain s
+      | plain >= C.length s = [(1, s) | not (C.null s)]
+      | (n, part) : _ <- runs (C.drop plain s) =
+          [(1, C.take plain s) | plain > 0] <> ((n, part) : go 0 (C.drop (plain + n * C.length part) s))
+      | otherwise = go (plain + 1) s
+    runs s =
+      [ (n, part)
+      | width <- [1 .. min 40 (C.length s)],
+        let part = C.take width s
+            n = length (takeWhile (C.isPrefixOf part) (iterate (C.drop width) s)),
+        n * width >= 64
+      ]
+
+-- | Bytes in one chunk; in chunks of 1, 3 and 7 bytes, or larger ones where
+-- there are many bytes; and, where there are few, in two chunks cut at each
+-- place.
+cuts :: ByteString -> [[ByteString]]
+cuts s = [s] : map chunksOf sizes <> [[a, b] | size <= 200, k <- [1 .. size - 1], let (a, b) = C.splitAt k s]
+  where
+    size = C.length s
+    sizes = if size <= 2000 then [1, 3, 7] else [61, 1021]
+    chunksOf n = takeWhile (not . C.null) . map (C.take n) . iterate (C.drop n) $ s
+
+-- | A line of what comes of some bytes, the same however they are cut; where
+-- it is not, the line has each outcome. The function gives an outcome as it
+-- is shown.
+lineOfCuts :: (Show a, Ord b, Show c) => String -> a -> (b -> c) -> [b] -> String
+lineOfCuts name x shown outcomes = case map shown (nubOrd outcomes) of
+  [y] -> line name x y
+  ys -> line name x ("depends on the chunks" :: String, ys)
 
 -- * What is written
 
@@ -107,8 +165,19 @@ written =
     values "list" (list numberJson) [[], [Number 1 1], [Number k (k * k) | k <- [1 .. 200]]],
     values "nullable" (nullableJson numberJson) [Nothing, Just (Number 1 1)],
     values "boolean" booleanJson [True, False],
+    values "doubles" doublesJson (map (: []) (doubles <> moreDoubles) <> [[], doubles, notNumbers]),
+    ("long-text", return [long "long-text" (utf8 t) (encoded subscribeJson (Subscribe [t])) | t <- longTexts]),
+    ( "long-numbers",
+      return
+        [ long "long-numbers" (encoded naturalJson n) (encoded itemJson (Item (ItemId 7) "" [] (Just n)))
+        | k <- [18, 19, 20, 38, 39, 100, 1000, 5000 :: Int],
+          n <- [10 ^ k - 1, 10 ^ k]
+        ]
+    ),
     ("errors", mapM errorLine errorsToWrite),
     ("answers", concat <$> sequence [toyAnswers, unwellAnswers, changedAnswers, streamAnswers]),
+    ("answers-at-hand", answersAtHand),
+    ("answers-doubles", answersOfDoubles),
     ("page", return [line "page" (t, f, a) (docsPage t f a) | (t, f, a) <- pages]),
     ("document", documents)
   ]
@@ -116,6 +185,9 @@ written =
     values :: (Show a) => String -> Json a -> [a] -> Section
     values name j xs = (name, return [line name x (encoded j x) | x <- xs])
     errorLine e = line "errors" e <$> answerOf (errorResponse toyErrors e)
+    long name x y = line name (repeats x) (repeats y)
+    utf8 = L.fromStrict . TE.encodeUtf8
+    naturalJson = aeson "Natural" (integerBetween (Just 0) Nothing)
 
 -- | Texts that JSON escapes, or might.
 awkward :: [Text]
@@ -129,6 +201,31 @@ awkward =
     "\x1f600\x10ffff",
     "</script><!-- & -->"
   ]
+
+-- | Letters and digits, 37 of them, so that no word or block of a machine
+-- begins at the same one twice in a row.
+filler :: (IsString s) => s
+filler = "abcdefghijklmnopqrstuvwxyz0123456789-"
+
+muchFiller :: (Semigroup s, IsString s) => s
+muchFiller = stimes (1000 :: Int) filler
+
+-- | Sizes that buffers and chunks have.
+bufferSizes :: [Int]
+bufferSizes = [2048, 4096, 8192, 32768]
+
+-- | Texts of about the size of a buffer; and one character that JSON escapes,
+-- or that takes several bytes, at each of the first places of a text, at the
+-- end of a long one, and over and over.
+longTexts :: [Text]
+longTexts =
+  [T.take (n + d) muchFiller | n <- bufferSizes, d <- [-1, 0, 1]]
+    <> [holding c k 40 | c <- characters, k <- [0 .. 31]]
+    <> [holding c k n | c <- characters, n <- bufferSizes, k <- [n - 2, n - 1]]
+    <> [T.take k filler <> T.replicate 8192 c | c <- characters, k <- [0 .. 5]]
+  where
+    characters = ["\"", "\\", "\n", "\SOH", "\DEL", "\xe9", "\x20ac", "\x1f600"]
+    holding c k n = T.take k muchFiller <> c <> T.take (n - k - 1) muchFiller
 
 -- | A number that no machine word holds.
 huge :: (Num a) => a
@@ -177,10 +274,11 @@ answerOf res = do
   sent <- B.toLazyByteString <$> readIORef out
   return (st.statusCode, hs, sent)
 
--- | The answer of an application to a request, with no connection between.
-asked :: Wai.Application -> Method -> ByteString -> RequestHeaders -> ByteString -> IO Answer
+-- | The answer of an application to a request, its body in chunks, with no
+-- connection between.
+asked :: Wai.Application -> Method -> ByteString -> RequestHeaders -> [ByteString] -> IO Answer
 asked app m target hs sent = do
-  chunks <- newIORef [sent]
+  chunks <- newIORef sent
   got <- newIORef Nothing
   let (p, q) = C.break (== '?') target
       next = atomicModifyIORef' chunks $ \case
@@ -211,7 +309,7 @@ toySettings = defaultSettings toyInfo toyErrors
 -- | The lines of requests to an application.
 answersTo :: String -> String -> Wai.Application -> [(Method, ByteString, RequestHeaders, ByteString)] -> IO [String]
 answersTo section about app reqs =
-  forM reqs $ \(m, target, hs, sent) -> line section (about, m, target, sent) <$> asked app m target hs sent
+  forM reqs $ \(m, target, hs, sent) -> line section (about, m, target, sent) <$> asked app m target hs [sent]
 
 gets :: [ByteString] -> [(Method, ByteString, RequestHeaders, ByteString)]
 gets targets = [(methodGet, t, [], "") | t <- targets]
@@ -287,27 +385,66 @@ changedAnswers = do
 -- | Lists whole and in pages, some of them empty, as an array and as lines.
 streamAnswers :: IO [String]
 streamAnswers = do
+  app <- applicationOf toySettings (concat [arrayAndLines name s | (name, s) <- streams])
+  answersTo "answers" "streams" app (gets [target kind name | kind <- ["array-", "lines-"], (name, _) <- streams])
+  where
+    target kind name = TE.encodeUtf8 ("/" <> kind <> name)
+    streams = streamsOf streamOf stream id
+
+-- | The lists of 'streamAnswers' with the JSON of their items at hand, and in
+-- a field of an object too (whose schema, which nobody asks for, is that of
+-- the list).
+answersAtHand :: IO [String]
+answersAtHand = do
+  app <-
+    applicationOf toySettings . concat $
+      [ serve (get "Field" (segment ("field-" <> name)) (jsonStream (list itemJson) (InField "result" (ArrayOf itemJson)))) (\() -> return s)
+          : arrayAndLines name s
+      | (name, s) <- streams
+      ]
+  answersTo "answers-at-hand" "streams" app . gets $
+    [TE.encodeUtf8 ("/" <> kind <> name) | kind <- ["array-", "lines-", "field-"], (name, _) <- streams]
+  where
+    streams = streamsOf streamOfEncoded streamEncoded (atHand itemJson)
+
+arrayAndLines :: Text -> Stream Item -> [Route () ()]
+arrayAndLines name s =
+  [ serve (get "Array" (segment ("array-" <> name)) (jsonList itemJson)) (\() -> return s),
+    serve (get "Lines" (segment ("lines-" <> name)) (jsonLines itemJson)) (\() -> return s)
+  ]
+
+-- | The same lists, from the function that makes a stream of a list, the one
+-- that makes it of pages, and what the items go in as.
+streamsOf :: ([b] -> Stream Item) -> ([IO [b]] -> Stream Item) -> (Item -> b) -> [(Text, Stream Item)]
+streamsOf inHand paged make =
+  [ ("none", inHand []),
+    ("one", inHand [a]),
+    ("two", inHand [a, b]),
+    ("no-pages", paged []),
+    ("empty-pages", paged (map return [[], [], []])),
+    ("pages", paged (map return [[], [a, b], [], [a]]))
+  ]
+  where
+    a = make (Item (ItemId 1) "a\"\n" [] Nothing)
+    b = make (Item (ItemId 2) "\x1f600" ["x"] (Just 1))
+
+-- | Numbers with a fraction, whole and as items of a list.
+answersOfDoubles :: IO [String]
+answersOfDoubles = do
   app <-
     applicationOf toySettings $
-      concat
-        [ [ serve (get "Array" (segment ("array-" <> name)) (jsonList itemJson)) (\() -> return s),
-            serve (get "Lines" (segment ("lines-" <> name)) (jsonLines itemJson)) (\() -> return s)
-          ]
-        | (name, s) <- streams
-        ]
-  answersTo "answers" "streams" app . gets $
-    [TE.encodeUtf8 ("/" <> kind <> name) | kind <- ["array-", "lines-"], (name, _) <- streams]
-  where
-    a = Item (ItemId 1) "a\"\n" [] Nothing
-    b = Item (ItemId 2) "\x1f600" ["x"] (Just 1)
-    streams =
-      [ ("none", streamOf []),
-        ("one", streamOf [a]),
-        ("two", streamOf [a, b]),
-        ("no-pages", stream []),
-        ("empty-pages", stream (map return [[], [], []])),
-        ("pages", stream (map return [[], [a, b], [], [a]]))
+      [ serve (get "Numbers" (segment "whole") (json doublesJson)) (\() -> return numbersToSend),
+        serve (get "Lists" (segment "array") (jsonList doublesJson)) (\() -> return (streamOf (map (: []) numbersToSend))),
+        serve (get "Lines" (segment "lines") (jsonLines doublesJson)) (\() -> return (stream [return [doubles], return [notNumbers]]))
       ]
+  answersTo "answers-doubles" "doubles" app (gets ["/whole", "/array", "/lines"])
+  where
+    numbersToSend = doubles <> moreDoubles <> notNumbers
+
+doubles, moreDoubles, notNumbers :: [Double]
+doubles = [0, -0.0, 1, 0.1, -2.5, 1.0e-2, 1.0e-7, 123456.789, 1.0e20, 1.0e21, 1.0e22, 5.0e-324, 1.7976931348623157e308]
+moreDoubles = [0.1 + 0.2, 1 / 3, 100, -1.0e-3, 9999999, 1.0e7, 12345678.9, 1.0e15, 1.0e16, 9007199254740992, 2.2250738585072014e-308]
+notNumbers = [0 / 0, 1 / 0, -1 / 0]
 
 -- | Titles, addresses of the file and folders of the assets.
 pages :: [(Text, Text, Text)]
@@ -374,7 +511,6 @@ smallDocuments =
     <> [("info-text-" <> show k, Info t t (Just t) Nothing Nothing [t] [(t, t)], [tick]) | (k, t) <- zip [0 :: Int ..] awkward]
   where
     answering name j x = serve (exampleAnswers [x] (get "An example" (segment name) (json j))) (\() -> return x)
-    doubles = [0, -0.0, 1, 0.1, -2.5, 1.0e-2, 1.0e-7, 123456.789, 1.0e20, 1.0e21, 1.0e22, 5.0e-324, 1.7976931348623157e308]
     shapes =
       openObject
         [ field "any" anything,
@@ -443,11 +579,20 @@ readBack =
       variations "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]" <> ["[]", " [ ] ", "[null]", "[,]", "[[]]", "null", "[{\"n\":1,\"square\":1} {}]"],
     documentsOf "nullable" (nullableJson numberJson) ["null", " null ", "nul", "nulll", "NULL", "null null", "{\"n\":1,\"square\":1}", "0"],
     documentsOf "boolean" booleanJson ["true", "false", " true\n", "True", "tru", "truee", "1", "\"true\"", "null"],
-    ("bodies", bodiesSent)
+    documentsOf "doubles" doublesJson ["[" <> v <> "]" | v <- numberTexts <> doubleTexts],
+    documentsOf "ignored" itemJson [itemAnd ("\"x\":" <> v) | v <- numberTexts <> stringTexts <> ignoredTexts],
+    ("ignored-places", return ignoredPlaces),
+    ("keys", return keys),
+    ("twice", return twice),
+    ("long-text", return (readings repeats "long-text" subscribeJson ["{\"subscribe\":[\"" <> t <> "\"]}" | t <- longStrings])),
+    ("long-numbers", return longNumbers),
+    ("nesting", return (readings repeats "nesting" itemJson nested)),
+    ("bodies", bodiesSent),
+    ("statuses", statusesOfBodies)
   ]
   where
     documentsOf :: String -> Json a -> [L.ByteString] -> Section
-    documentsOf name j ds = (name, return [line name d (either (const Nothing) (Just . encoded j) (decoded j d)) | d <- ds])
+    documentsOf name j ds = (name, return (readings id name j ds))
     balanceDocuments =
       variations "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}"
         <> variations "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}"
@@ -459,6 +604,172 @@ readBack =
              "{\"ma\":null}",
              "{\"m1\":{\"final_balance\":1,\"n_tx\":2}}"
            ]
+
+-- | The lines of documents read, their bytes shown as a function gives them.
+readings :: (Show s) => (L.ByteString -> s) -> String -> Json a -> [L.ByteString] -> [String]
+readings shown name j ds = [lineOfCuts name (shown d) (fmap shown) (map (outcome . L.fromChunks) (cuts (L.toStrict d))) | d <- ds]
+  where
+    outcome = either (const Nothing) (Just . encoded j) . decoded j
+
+-- | An item with more fields after its first.
+itemAnd :: L.ByteString -> L.ByteString
+itemAnd more = "{\"id\":7," <> more <> ",\"name\":\"lamp\",\"tags\":[],\"price\":1}"
+
+-- | A field that no codec knows, before, between and after the others of each
+-- object, one inside another or not.
+ignoredPlaces :: [String]
+ignoredPlaces =
+  under itemJson "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1}"
+    <> under
+      dbStatsJson
+      "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[{\"name\":\"x\",\"live_data\":4,\"files_by_level\":[5]}]}"
+    <> under (balancesJson Main) "{\"ma\":{\"final_balance\":1,\"n_tx\":2},\"mb\":{\"final_balance\":3,\"n_tx\":4}}"
+    <> under (list numberJson) "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]"
+  where
+    under :: Json a -> ByteString -> [String]
+    under j d = readings id "ignored-places" j [L.fromStrict (a <> new <> b) | place <- [0 .. C.length d - 1], v <- inside, (a, new, b) <- added v (C.splitAt place d)]
+    -- after a brace that opens, and before a comma or a brace that closes
+    added v (a, b) = case C.head b of
+      '{' -> [(C.snoc a '{', "\"new\":" <> v <> ",", C.drop 1 b)]
+      c | c == ',' || c == '}' -> [(a, ",\"new\":" <> v, b)]
+      _ -> []
+    -- the names of known fields are inside one value, with values that those
+    -- fields would refuse
+    inside = ["1", "\"\\\"}],\"", "{\"id\":null,\"n\":\"\",\"n_tx\":[],\"usage\":{},\"name\":0}", "tru"]
+
+-- | What stands where a number is wanted, for numbers with a fraction.
+doubleTexts :: [L.ByteString]
+doubleTexts =
+  ["0.1", "0.30000000000000004", "123456.789", "9007199254740993", "9007199254740992.5", "0.1000000000000000055511151231257827"]
+    <> ["5e-324", "3e-324", "2e-324", "1e-400", "-1e-400", "2.2250738585072011e-308", "2.2250738585072014e-308"]
+    <> ["1e308", "1.7976931348623157e308", "1.7976931348623158e308", "1.7976931348623159e308", "1e309", "-1e309"]
+    <> ["\"NaN\"", "\"nan\"", "\"+inf\"", "\"-inf\"", "\"inf\"", "\"Infinity\"", "\"-Infinity\"", "-Infinity", "\"0.1\""]
+
+-- | More values of an ignored field: whole ones that end where a reader in
+-- haste would not look, and broken ones.
+ignoredTexts :: [L.ByteString]
+ignoredTexts =
+  ["\"a\\\"}\"", "\"\\\\\"", "\"\\\\\\\"\"", "\"\\\\\\\\\"", "\"}\"", "\"]\"", "\"{[\"", "\",\\\"id\\\":8,\"", "\"\\q\"", "\"\\\""]
+    <> ["false", "tru", "fals", "nul", "truee", "nullnull", "True", "t", "f", "n", ""]
+    <> ["[1,]", "[,1]", "[,]", "[1 2]", "[1", "[1,", "1]", "[}", "[1}", "[tru]", "[01]", "[\"\\q\"]", "[ ]", "[[],[[]],{}]", "[ 1 , \"a\" ]"]
+    <> ["{\"a\" 1}", "{\"a\":1,}", "{,}", "{,\"a\":1}", "{\"a\"}", "{\"a\":}", "{a:1}", "{'a':1}", "{1:2}", "{null:1}", "{\"a\":1 \"b\":2}"]
+    <> ["{\"a\":1", "{]", "{\"a\":1]", "{\"a\":tru}", "{\"a\\q\":1}", "{\"\\ud800\":1}", "{\"\xff\":1}", "{\"a\nb\":1}", "{\"a\"::1}", "{\"a\":1:2}"]
+    <> ["{ }", "{ \"a\" : 1 , \"a\" : 2 }", "{\"\":{\"id\":8}}", "{\"a\":[{\"b\":-1.5e-3,\"c\":[true,false,null,\"\\u00e9\xc3\xa9\"]}]}"]
+
+-- | Keys written in awkward ways: of a field ignored, of one known, and of an
+-- entry of a dictionary.
+keys :: [String]
+keys =
+  under itemJson [itemAnd (k <> ":0") | k <- unknown <> malformed]
+    <> under itemJson ["{" <> k <> ":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}" | k <- escapedId <> unknown <> malformed]
+    <> under (balancesJson Main) ["{" <> k <> ":{\"final_balance\":1,\"n_tx\":2}}" | k <- addresses <> malformed]
+    <> under (balancesJson Main) ["{\"ma\":{\"final_balance\":1," <> k <> ":2}}" | k <- ["\"n_t\"", "\"n_txs\"", "\"n\\u005ftx\"", "\"N_TX\""]]
+  where
+    under :: Json a -> [L.ByteString] -> [String]
+    under = readings id "keys"
+    escapedId = ["\"\\u0069d\"", "\"i\\u0064\"", "\"\\u0069\\u0064\""]
+    unknown =
+      ["\"\"", "\"i\"", "\"idx\"", "\"id \"", "\" id\"", "\"Id\"", "\"id\\u0000\"", "\"\\u0069dx\"", "\"\\u0049d\"", "\"\\\"id\\\"\"", "\"\\\\id\""]
+        <> ["\"id\\\\\"", "\"\\ud83d\\ude00\"", "\"\xf0\x9f\x98\x80\"", "\"\\u00e9\"", "\"\xc3\xa9\"", "\"tag\"", "\"tagss\"", "\"pric\"", "\"prices\""]
+        <> ["\"" <> L.replicate 300 105 <> "\""]
+    malformed =
+      ["\"\\ud800\"", "\"id\\ud83d\"", "\"\\ude00\\ud83d\"", "\"\\ud83dx\"", "\"i\nd\"", "\"i\0d\"", "\"\\q\"", "\"\\id\"", "\"\\u00\"", "\"id\\\""]
+        <> ["\"\xff\"", "\"\xc3\"", "\"\xed\xa0\x80\"", "id", "'id'", "\"id", "id\"", "1", "null", "[]", ""]
+    addresses = ["\"m\"", "\"mabc\"", "\"\\u006dabc\"", "\"m\\u00e9\"", "\"m\xc3\xa9\"", "\"m\\ud83d\\ude00\"", "\"m\\n\"", "\"m \"", "\"\"", "\"M\"", "\"tabc\""]
+
+-- | A field or an entry given more than once, the values good or bad.
+twice :: [String]
+twice =
+  under itemJson [itemAnd ("\"id\":" <> v) | v <- ["8", "null", "\"x\"", "-1", "{}", "tru", "01"]]
+    <> under
+      itemJson
+      [ "{\"id\":" <> a <> ",\"id\":" <> b <> ",\"id\":" <> c <> ",\"name\":\"\",\"tags\":[],\"price\":1}"
+      | (a, b, c) <- [("1", "2", "3"), ("1", "null", "3"), ("null", "2", "3")]
+      ]
+    <> under
+      itemJson
+      [ "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":" <> a <> ",\"price\":" <> b <> "}"
+      | (a, b) <- [("null", "1"), ("1", "null"), ("1", "\"x\""), ("\"x\"", "1")]
+      ]
+    <> under (balancesJson Main) ["{\"ma\":" <> a <> "," <> k <> ":" <> b <> "}" | k <- ["\"ma\"", "\"m\\u0061\""], (a, b) <- pairs balance]
+    <> under
+      (balancesJson Main)
+      [ "{\"ma\":" <> balance <> ",\"mb\":" <> balance <> ",\"ma\":" <> v <> "}"
+      | v <- ["1", "{}", "{\"final_balance\":3,\"n_tx\":4}"]
+      ]
+    <> under (balancesJson Main) ["{\"ma\":{\"n_tx\":" <> a <> ",\"final_balance\":1,\"n_tx\":" <> b <> "}}" | (a, b) <- pairs "2"]
+    <> under dbStatsJson ["{\"time\":1,\"cache\":{\"usage\":" <> a <> ",\"usage\":" <> b <> "},\"families\":[]}" | (a, b) <- pairs "2"]
+    <> under dbStatsJson ["{\"time\":1,\"cache\":" <> a <> ",\"families\":[],\"cache\":" <> b <> "}" | (a, b) <- pairs "{\"usage\":2}"]
+    <> under
+      dbStatsJson
+      [ "{\"time\":1,\"cache\":{},\"families\":[{\"name\":" <> a <> ",\"live_data\":1,\"files_by_level\":[],\"name\":" <> b <> "}]}"
+      | (a, b) <- pairs "\"x\""
+      ]
+    <> under (list numberJson) ["[{\"n\":" <> a <> ",\"square\":1,\"n\":" <> b <> "}]" | (a, b) <- pairs "2"]
+  where
+    under :: Json a -> [L.ByteString] -> [String]
+    under = readings id "twice"
+    balance = "{\"final_balance\":1,\"n_tx\":2}"
+    -- a good value beside each that is not
+    pairs good = concat [[(good, bad), (bad, good)] | bad <- ["true", "null", "tru"]]
+
+-- | What stands between the quotes of a text: about the size of a buffer; and
+-- an escape, a character of several bytes or a byte that may not stand there,
+-- at each of the first places, at the end of a long text, and over and over.
+longStrings :: [L.ByteString]
+longStrings =
+  [taken (n + d) | n <- bufferSizes, d <- [-1, 0, 1]]
+    <> [holding c k 40 | c <- good <> bad, k <- [0 .. 31]]
+    <> [holding c k n | c <- good <> bad, n <- bufferSizes, k <- [n - 2, n - 1]]
+    <> [taken k <> stimes (4096 :: Int) c | c <- good, k <- [0 .. 5]]
+  where
+    good = ["\\\"", "\\\\", "\\n", "\\u00e9", "\\ud83d\\ude00", "\x7f", "\xc3\xa9", "\xe2\x82\xac", "\xf0\x9f\x98\x80"]
+    bad = ["\"", "\n", "\x1f", "\xff", "\xc3", "\xe2\x82", "\\q", "\\ud83d"]
+    taken :: Int -> L.ByteString
+    taken n = L.take (fromIntegral n) muchFiller
+    holding c k n = taken k <> c <> taken (n - k - 1)
+
+-- | Numbers of many digits: as a natural, as one that has to fit a word, with
+-- a fraction and in a field ignored.
+longNumbers :: [String]
+longNumbers =
+  under itemJson ["{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":" <> v <> "}" | v <- texts]
+    <> under itemJson ["{\"id\":" <> v <> ",\"name\":\"lamp\",\"tags\":[],\"price\":1}" | v <- texts]
+    <> under itemJson [itemAnd ("\"x\":" <> v) | v <- texts]
+    <> under doublesJson ["[" <> v <> "]" | v <- texts]
+  where
+    under :: Json a -> [L.ByteString] -> [String]
+    under = readings repeats "long-numbers"
+    many n = L.fromStrict . C.replicate n
+    texts =
+      [many n '9' | n <- [100, 309, 1000, 5000]]
+        <> ["1" <> many n '0' | n <- [100, 1000, 1025]]
+        <> ["-" <> many 1000 '9', many 1000 '0', many 1000 '0' <> "1", "-0." <> many 1000 '0']
+        <> ["7." <> many n '0' | n <- [100, 1000, 5000]]
+        <> ["7." <> many 1000 '0' <> "1", "0." <> many 1000 '3', "7." <> many 1000 '0' <> "e", many 1000 '9' <> "."]
+        <> ["7" <> many 300 '0' <> "e-300", "7" <> many 1000 '0' <> "e-1000", "0." <> many 299 '0' <> "7e300", "0." <> many 999 '0' <> "7e1000"]
+        <> ["1e0003", "1e+0003", "1000e-0003", "1e" <> many 1000 '0' <> "3", "1000e-" <> many 1000 '0' <> "3", "7e" <> many 1000 '0', "7e-0"]
+        -- exponents about the sizes of words, and far over them
+        <> ["7e" <> v | v <- exponents]
+        <> ["7e-" <> v | v <- exponents]
+        <> ["0e" <> many 1000 '9', "0e-" <> many 1000 '9']
+    exponents = ["2147483648", "4294967296", "9223372036854775807", "9223372036854775808", "18446744073709551616", "18446744073709551617", many 1000 '9']
+
+-- | Lists and objects one in another, to depths about those that a reader may
+-- have for its limit, in a field ignored and in a known one.
+nested :: [L.ByteString]
+nested =
+  [itemAnd ("\"x\":" <> v) | n <- depths, v <- [inLists n "", inObjects n "1", inBoth n "null"]]
+    <> [itemAnd ("\"x\":" <> v) | n <- [1000, 100000], v <- [inLists n "tru", inObjects n "", unclosed n, L.drop 1 (inLists n "")]]
+    <> ["{\"id\":7,\"name\":\"lamp\",\"tags\":" <> inLists n "" <> ",\"price\":1}" | n <- [1, 2, 1000, 100000]]
+    <> [inLists n "" | n <- [1000, 100000]]
+  where
+    depths = [127, 128, 129, 255, 256, 257, 511, 512, 513, 1000, 1023, 1024, 1025, 10000, 100000]
+    inLists, inObjects, inBoth :: Int -> L.ByteString -> L.ByteString
+    inLists n v = stimes n "[" <> v <> stimes n "]"
+    inObjects n v = stimes n "{\"a\":" <> v <> stimes n "}"
+    inBoth n v = stimes n "[{\"a\":" <> v <> stimes n "}]"
+    unclosed n = stimes n "[" <> stimes (n - 1) "]"
 
 -- | What surrounds a document and what breaks it, for any object or array.
 variations :: L.ByteString -> [L.ByteString]
@@ -550,41 +861,54 @@ stringTexts =
 -- its text.
 bodiesSent :: IO [String]
 bodiesSent = do
-  app <- applicationOf toySettings [serve endpointOfItem return, serve endpointOfBalances return]
-  answersTo "bodies" "reads" app $
-    [ (methodPost, "/read/item", [], d)
-    | d <-
-        [ "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":null}",
-          "",
-          "{",
-          "null",
-          "[]",
-          "\"lamp\"",
-          "{} x",
-          "{\"id\":7,}",
-          "{\"id\":01}",
-          "{\"id\":\"\\ud800\"}",
-          "{\"id\":\"\xff\"}",
-          "{\"id\":\"a\nb\"}",
-          "{}",
-          "{\"id\":null}",
-          "{\"id\":\"7\"}",
-          "{\"id\":1.5}",
-          "{\"id\":-1}",
-          "{\"id\":4294967296}",
-          "{\"id\":1e1000000000}",
-          "{\"id\":7,\"name\":7}",
-          "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"a\",1]}",
-          "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-1}",
-          "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":\"\\\"\\u00e9\\ud83d\\ude00\"}"
-        ]
-    ]
-      <> [ (methodPost, "/read/balances", [], d)
-         | d <- ["{\"x\\\"\\u00e9\":{}}", "{\"ma\":1}", "{\"ma\":{\"n_tx\":1}}"]
-         ]
-      <> [(methodPost, "/read/balances", [], C.replicate 1001 ' ')]
+  app <- readingBodies
+  answersTo "bodies" "reads" app [(methodPost, target, [], d) | (target, d) <- bodiesToSend]
+
+-- | The same answers without that text, the bodies also cut into chunks.
+statusesOfBodies :: IO [String]
+statusesOfBodies = do
+  app <- readingBodies
+  forM bodiesToSend $ \(target, d) -> do
+    answers <- mapM (asked app methodPost target []) (cuts d)
+    return (lineOfCuts "statuses" (target, d) id [(st, hs, if st == 200 then Just bs else Nothing) | (st, hs, bs) <- answers])
+
+readingBodies :: IO Wai.Application
+readingBodies = applicationOf toySettings [serve (echo "item" itemJson) return, serve (echo "balances" (balancesJson Main)) return]
   where
-    endpointOfItem = echo "item" itemJson
-    endpointOfBalances = echo "balances" (balancesJson Main)
     echo :: Text -> Json a -> Endpoint a a
     echo name j = post "Read a value and write it" (segment "read" *> segment name *> body (jsonBody 1000 j) id) (json j)
+
+bodiesToSend :: [(ByteString, ByteString)]
+bodiesToSend =
+  [ ("/read/item", d)
+  | d <-
+      [ "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":null}",
+        "",
+        "{",
+        "null",
+        "[]",
+        "\"lamp\"",
+        "{} x",
+        "{\"id\":7,}",
+        "{\"id\":01}",
+        "{\"id\":\"\\ud800\"}",
+        "{\"id\":\"\xff\"}",
+        "{\"id\":\"a\nb\"}",
+        "{}",
+        "{\"id\":null}",
+        "{\"id\":\"7\"}",
+        "{\"id\":1.5}",
+        "{\"id\":-1}",
+        "{\"id\":4294967296}",
+        "{\"id\":1e1000000000}",
+        "{\"id\":7,\"name\":7}",
+        "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"a\",1]}",
+        "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-1}",
+        "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":\"\\\"\\u00e9\\ud83d\\ude00\"}",
+        " {\r\n\t\"id\" : 1234567 , \"name\" : \"\\u00e9\xc3\xa9\\ud83d\\ude00\xf0\x9f\x98\x80\" , \"x\" : [ true , false , null , -12.5e3 ] , \"tags\" : [ ] , \"price\" : 12e2 }\n",
+        "{\"id\":7,\"x\":tru,\"name\":\"lamp\",\"tags\":[],\"price\":1}",
+        "{\"id\":7,\"x\":\"\\q\",\"name\":\"lamp\",\"tags\":[],\"price\":1}",
+        "{\"id\":7,\"x\":" <> C.replicate 400 '[' <> C.replicate 400 ']' <> ",\"name\":\"lamp\",\"tags\":[],\"price\":1}"
+      ]
+  ]
+    <> [("/read/balances", d) | d <- ["{\"x\\\"\\u00e9\":{}}", "{\"ma\":1}", "{\"ma\":{\"n_tx\":1}}", C.replicate 1001 ' ']]
