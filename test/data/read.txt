@@ -1,0 +1,815 @@
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}")
+item " \t\r\n{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200} \t\r\n" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}")
+item " {\n\"id\" :\n7 ,\n\"name\" :\n\"lamp\" ,\n\"tags\" :\n [\n\"light\" ]\n ,\n\"price\" :\n1200 }\n" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}")
+item "\f{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}\v" Nothing
+item "\194\160{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}\NUL" Nothing
+item "\239\187\191{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200} x" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}," Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200} // comment" Nothing
+item "[{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}]" Nothing
+item "" Nothing
+item " " Nothing
+item "null" Nothing
+item "{}" Nothing
+item "[]" Nothing
+item "0" Nothing
+item "\"\"" Nothing
+item "\255\254" Nothing
+item "{" Nothing
+item "{\"id\":7" Nothing
+item "{\"id\":7,\"name" Nothing
+item "{\"id\":7,\"name\":\"lam" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"ta" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"pri" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":12" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200,}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200 ,}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200,\"new\":1}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200,\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200,new:1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200,'new':1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200,\"new\"}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200,\"new\":}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200 \"new\":1}" Nothing
+item "{\"price\":1200,\"tags\":[\"light\"],\"name\":\"lamp\",\"id\":7}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1200}")
+item "{\"id\":7,\"id\":8,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"id\":null,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":\"x\",\"id\":8,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"\\u0069d\":8,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"\\u0069\\u0064\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"ID\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"]}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":null}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":null}")
+item "{\"name\":\"lamp\",\"tags\":[\"light\"],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":null,\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[\"light\",],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1,\"x\":01}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1,\"x\":\"\\ud800\"}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1,\"x\":\"\255\"}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1,\"\255\":1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1,\"x\":1e1000000000}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1,\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1,\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}" Nothing
+item "{\"id\":0,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":0,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":-0,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":0,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":-0.0,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":0,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":1.0,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":1,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":1e3,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":1000,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":1E3,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":1000,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":1e+3,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":1000,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":1.50e1,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":15,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":1000e-3,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":1,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":0e5,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":0,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":1.5,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e-1,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":-1,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":-1e2,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":4294967295,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":4294967295,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":4294967296,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":9223372036854775807,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":9223372036854775808,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":-9223372036854775808,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":-9223372036854775809,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":9223372036854775807.0,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":18446744073709551616,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":123456789012345678901234567890,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e18,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e19,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e400,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1E400,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e1024,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e1025,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":10e1024,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e-1024,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e-1025,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":0e1000000000,\"name\":\"lamp\",\"tags\":[],\"price\":1}" (Just "{\"id\":0,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":1e1000000000,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e-1000000000,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":01,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":-,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":-01,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":+1,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":.5,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1.,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1.e1,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1e+,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":0x10,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1_000,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":NaN,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":Infinity,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":1 2,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":\"1\",\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":\"\",\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":null,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":true,\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":[1],\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":[],\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":{},\"name\":\"lamp\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":0}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":0}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-0}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":0}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-0.0}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":0}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1.0}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e3}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1E3}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e+3}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1.50e1}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":15}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1000e-3}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":0e5}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":0}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1.5}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e-1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-1e2}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":4294967295}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":4294967295}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":4294967296}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":4294967296}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":9223372036854775807}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":9223372036854775807}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":9223372036854775808}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":9223372036854775808}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-9223372036854775808}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-9223372036854775809}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":9223372036854775807.0}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":9223372036854775807}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":18446744073709551616}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":18446744073709551616}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":123456789012345678901234567890}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":123456789012345678901234567890}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e18}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1000000000000000000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e19}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":10000000000000000000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e400}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1E400}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e1024}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e1025}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":10e1024}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e-1024}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e-1025}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":0e1000000000}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e1000000000}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e-1000000000}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":01}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-01}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":+1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":.5}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1.}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1.e1}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1e+}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":0x10}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1_000}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":NaN}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":Infinity}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":1 2}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":\"1\"}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":\"\"}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":null}" (Just "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":null}")
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":true}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":[1]}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":[]}" Nothing
+item "{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":{}}" Nothing
+item "{\"id\":7,\"name\":\"\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"a\\\"b\\\\c\\/d\\b\\f\\n\\r\\t\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"a\\\"b\\\\c/d\\u0008\\u000c\\n\\r\\t\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\\u0041\\u00e9\\u00E9\\u20ac\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"A\195\169\195\169\226\130\172\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\\u0000\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\\u0000\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\\u007f\\u001f\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\DEL\\u001f\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\\ud83d\\ude00\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\240\159\152\128\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\\uD83D\\uDE00\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\240\159\152\128\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\\ud83d\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\ude00\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\ude00\\ud83d\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\ud83dx\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\ud83d\\n\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\ud83d\\u0041\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\U0041\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\u004\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\u00g1\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\x41\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\'\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\a\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\\\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"a,\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":'a',\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":a,\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\n\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\t\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\NUL\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\US\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\DEL\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\DEL\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\194\128\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\194\128\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\195\169\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\195\169\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\226\130\172\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\226\130\172\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\240\159\152\128\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\240\159\152\128\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\244\143\191\191\",\"tags\":[],\"price\":1}" (Just "{\"id\":7,\"name\":\"\244\143\191\191\",\"tags\":[],\"price\":1}")
+item "{\"id\":7,\"name\":\"\255\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\233\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\192\128\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\226\130\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\237\160\128\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\244\144\128\128\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":\"\240\159\152\",\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":1,\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":null,\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":true,\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":[\"a\"],\"tags\":[],\"price\":1}" Nothing
+item "{\"id\":7,\"name\":{},\"tags\":[],\"price\":1}" Nothing
+number "{\"n\":1,\"square\":2}" (Just "{\"n\":1,\"square\":2}")
+number " \t\r\n{\"n\":1,\"square\":2} \t\r\n" (Just "{\"n\":1,\"square\":2}")
+number " {\n\"n\" :\n1 ,\n\"square\" :\n2 }\n" (Just "{\"n\":1,\"square\":2}")
+number "\f{\"n\":1,\"square\":2}" Nothing
+number "{\"n\":1,\"square\":2}\v" Nothing
+number "\194\160{\"n\":1,\"square\":2}" Nothing
+number "{\"n\":1,\"square\":2}\NUL" Nothing
+number "\239\187\191{\"n\":1,\"square\":2}" Nothing
+number "{\"n\":1,\"square\":2}{\"n\":1,\"square\":2}" Nothing
+number "{\"n\":1,\"square\":2} x" Nothing
+number "{\"n\":1,\"square\":2}," Nothing
+number "{\"n\":1,\"square\":2} // comment" Nothing
+number "[{\"n\":1,\"square\":2}]" Nothing
+number "" Nothing
+number " " Nothing
+number "null" Nothing
+number "{}" Nothing
+number "[]" Nothing
+number "0" Nothing
+number "\"\"" Nothing
+number "\255\254" Nothing
+number "{" Nothing
+number "{\"n\":1," Nothing
+number "{\"n\":1,\"squar" Nothing
+number "{\"n\":1,\"square\":2,}" Nothing
+number "{\"n\":1,\"square\":2 ,}" Nothing
+number "{\"n\":1,\"square\":2,\"new\":1}" (Just "{\"n\":1,\"square\":2}")
+number "{\"n\":1,\"square\":2,\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" (Just "{\"n\":1,\"square\":2}")
+number "{\"n\":1,\"square\":2,new:1}" Nothing
+number "{\"n\":1,\"square\":2,'new':1}" Nothing
+number "{\"n\":1,\"square\":2,\"new\"}" Nothing
+number "{\"n\":1,\"square\":2,\"new\":}" Nothing
+number "{\"n\":1,\"square\":2 \"new\":1}" Nothing
+number "{\"square\":2,\"n\":1}" (Just "{\"n\":1,\"square\":2}")
+number "{\"n\":1}" Nothing
+number "{\"n\":null,\"square\":2}" Nothing
+number "{\"n\":1,\"n\":3,\"square\":2}" (Just "{\"n\":1,\"square\":2}")
+number "{\"n\":0,\"square\":2}" (Just "{\"n\":0,\"square\":2}")
+number "{\"n\":-0,\"square\":2}" (Just "{\"n\":0,\"square\":2}")
+number "{\"n\":-0.0,\"square\":2}" (Just "{\"n\":0,\"square\":2}")
+number "{\"n\":1.0,\"square\":2}" (Just "{\"n\":1,\"square\":2}")
+number "{\"n\":1e3,\"square\":2}" (Just "{\"n\":1000,\"square\":2}")
+number "{\"n\":1E3,\"square\":2}" (Just "{\"n\":1000,\"square\":2}")
+number "{\"n\":1e+3,\"square\":2}" (Just "{\"n\":1000,\"square\":2}")
+number "{\"n\":1.50e1,\"square\":2}" (Just "{\"n\":15,\"square\":2}")
+number "{\"n\":1000e-3,\"square\":2}" (Just "{\"n\":1,\"square\":2}")
+number "{\"n\":0e5,\"square\":2}" (Just "{\"n\":0,\"square\":2}")
+number "{\"n\":1.5,\"square\":2}" Nothing
+number "{\"n\":1e-1,\"square\":2}" Nothing
+number "{\"n\":-1,\"square\":2}" (Just "{\"n\":-1,\"square\":2}")
+number "{\"n\":-1e2,\"square\":2}" (Just "{\"n\":-100,\"square\":2}")
+number "{\"n\":4294967295,\"square\":2}" (Just "{\"n\":4294967295,\"square\":2}")
+number "{\"n\":4294967296,\"square\":2}" (Just "{\"n\":4294967296,\"square\":2}")
+number "{\"n\":9223372036854775807,\"square\":2}" (Just "{\"n\":9223372036854775807,\"square\":2}")
+number "{\"n\":9223372036854775808,\"square\":2}" Nothing
+number "{\"n\":-9223372036854775808,\"square\":2}" (Just "{\"n\":-9223372036854775808,\"square\":2}")
+number "{\"n\":-9223372036854775809,\"square\":2}" Nothing
+number "{\"n\":9223372036854775807.0,\"square\":2}" (Just "{\"n\":9223372036854775807,\"square\":2}")
+number "{\"n\":18446744073709551616,\"square\":2}" Nothing
+number "{\"n\":123456789012345678901234567890,\"square\":2}" Nothing
+number "{\"n\":1e18,\"square\":2}" (Just "{\"n\":1000000000000000000,\"square\":2}")
+number "{\"n\":1e19,\"square\":2}" Nothing
+number "{\"n\":1e400,\"square\":2}" Nothing
+number "{\"n\":1E400,\"square\":2}" Nothing
+number "{\"n\":1e1024,\"square\":2}" Nothing
+number "{\"n\":1e1025,\"square\":2}" Nothing
+number "{\"n\":10e1024,\"square\":2}" Nothing
+number "{\"n\":1e-1024,\"square\":2}" Nothing
+number "{\"n\":1e-1025,\"square\":2}" Nothing
+number "{\"n\":0e1000000000,\"square\":2}" (Just "{\"n\":0,\"square\":2}")
+number "{\"n\":1e1000000000,\"square\":2}" Nothing
+number "{\"n\":1e-1000000000,\"square\":2}" Nothing
+number "{\"n\":01,\"square\":2}" Nothing
+number "{\"n\":-,\"square\":2}" Nothing
+number "{\"n\":-01,\"square\":2}" Nothing
+number "{\"n\":+1,\"square\":2}" Nothing
+number "{\"n\":.5,\"square\":2}" Nothing
+number "{\"n\":1.,\"square\":2}" Nothing
+number "{\"n\":1.e1,\"square\":2}" Nothing
+number "{\"n\":1e,\"square\":2}" Nothing
+number "{\"n\":1e+,\"square\":2}" Nothing
+number "{\"n\":0x10,\"square\":2}" Nothing
+number "{\"n\":1_000,\"square\":2}" Nothing
+number "{\"n\":NaN,\"square\":2}" Nothing
+number "{\"n\":Infinity,\"square\":2}" Nothing
+number "{\"n\":1 2,\"square\":2}" Nothing
+number "{\"n\":\"1\",\"square\":2}" Nothing
+number "{\"n\":\"\",\"square\":2}" Nothing
+number "{\"n\":null,\"square\":2}" Nothing
+number "{\"n\":true,\"square\":2}" Nothing
+number "{\"n\":[1],\"square\":2}" Nothing
+number "{\"n\":[],\"square\":2}" Nothing
+number "{\"n\":{},\"square\":2}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[]}" (Just "{\"ok\":true,\"height\":100,\"problems\":[]}")
+health " \t\r\n{\"ok\":true,\"height\":100,\"problems\":[]} \t\r\n" (Just "{\"ok\":true,\"height\":100,\"problems\":[]}")
+health " {\n\"ok\" :\ntrue ,\n\"height\" :\n100 ,\n\"problems\" :\n [\n ]\n }\n" (Just "{\"ok\":true,\"height\":100,\"problems\":[]}")
+health "\f{\"ok\":true,\"height\":100,\"problems\":[]}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[]}\v" Nothing
+health "\194\160{\"ok\":true,\"height\":100,\"problems\":[]}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[]}\NUL" Nothing
+health "\239\187\191{\"ok\":true,\"height\":100,\"problems\":[]}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[]}{\"ok\":true,\"height\":100,\"problems\":[]}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[]} x" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[]}," Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[]} // comment" Nothing
+health "[{\"ok\":true,\"height\":100,\"problems\":[]}]" Nothing
+health "" Nothing
+health " " Nothing
+health "null" Nothing
+health "{}" Nothing
+health "[]" Nothing
+health "0" Nothing
+health "\"\"" Nothing
+health "\255\254" Nothing
+health "{" Nothing
+health "{\"ok\":t" Nothing
+health "{\"ok\":true,\"h" Nothing
+health "{\"ok\":true,\"height\"" Nothing
+health "{\"ok\":true,\"height\":100,\"" Nothing
+health "{\"ok\":true,\"height\":100,\"proble" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[]" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[],}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[] ,}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[],\"new\":1}" (Just "{\"ok\":true,\"height\":100,\"problems\":[]}")
+health "{\"ok\":true,\"height\":100,\"problems\":[],\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" (Just "{\"ok\":true,\"height\":100,\"problems\":[]}")
+health "{\"ok\":true,\"height\":100,\"problems\":[],new:1}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[],'new':1}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[],\"new\"}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[],\"new\":}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[] \"new\":1}" Nothing
+health "{\"problems\":[\"a\",\"b\"],\"height\":null,\"ok\":false}" (Just "{\"ok\":false,\"height\":null,\"problems\":[\"a\",\"b\"]}")
+health "{\"ok\":true,\"problems\":[]}" Nothing
+health "{\"ok\":1,\"height\":100,\"problems\":[]}" Nothing
+health "{\"ok\":\"true\",\"height\":100,\"problems\":[]}" Nothing
+health "{\"ok\":True,\"height\":100,\"problems\":[]}" Nothing
+health "{\"ok\":null,\"height\":100,\"problems\":[]}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":null}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":[null]}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":\"a\"}" Nothing
+health "{\"ok\":true,\"height\":100,\"problems\":{}}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" (Just "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-main " \t\r\n{\"mabc\":{\"final_balance\":1,\"n_tx\":2}} \t\r\n" (Just "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-main " {\n\"mabc\" :\n {\n\"final_balance\" :\n1 ,\n\"n_tx\" :\n2 }\n }\n" (Just "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-main "\f{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}\v" Nothing
+balances-main "\194\160{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}\NUL" Nothing
+balances-main "\239\187\191{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}} x" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}," Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}} // comment" Nothing
+balances-main "[{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}]" Nothing
+balances-main "" Nothing
+balances-main " " Nothing
+balances-main "null" Nothing
+balances-main "{}" (Just "{}")
+balances-main "[]" Nothing
+balances-main "0" Nothing
+balances-main "\"\"" Nothing
+balances-main "\255\254" Nothing
+balances-main "{" Nothing
+balances-main "{\"mabc\"" Nothing
+balances-main "{\"mabc\":{\"fin" Nothing
+balances-main "{\"mabc\":{\"final_bal" Nothing
+balances-main "{\"mabc\":{\"final_balance\":" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_t" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2} ,}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":1}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},new:1}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},'new':1}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},\"new\"}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":}" Nothing
+balances-main "{\"mabc\":{\"final_balance\":1,\"n_tx\":2} \"new\":1}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main " \t\r\n{\"tabc\":{\"final_balance\":1,\"n_tx\":2}} \t\r\n" Nothing
+balances-main " {\n\"tabc\" :\n {\n\"final_balance\" :\n1 ,\n\"n_tx\" :\n2 }\n }\n" Nothing
+balances-main "\f{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}\v" Nothing
+balances-main "\194\160{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}\NUL" Nothing
+balances-main "\239\187\191{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}} x" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}," Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}} // comment" Nothing
+balances-main "[{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}]" Nothing
+balances-main "" Nothing
+balances-main " " Nothing
+balances-main "null" Nothing
+balances-main "{}" (Just "{}")
+balances-main "[]" Nothing
+balances-main "0" Nothing
+balances-main "\"\"" Nothing
+balances-main "\255\254" Nothing
+balances-main "{" Nothing
+balances-main "{\"tabc\"" Nothing
+balances-main "{\"tabc\":{\"fin" Nothing
+balances-main "{\"tabc\":{\"final_bal" Nothing
+balances-main "{\"tabc\":{\"final_balance\":" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_t" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2} ,}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":1}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},new:1}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},'new':1}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},\"new\"}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":}" Nothing
+balances-main "{\"tabc\":{\"final_balance\":1,\"n_tx\":2} \"new\":1}" Nothing
+balances-main "{}" (Just "{}")
+balances-main "{\"mb\":{\"n_tx\":2,\"final_balance\":1},\"ma\":{\"final_balance\":3,\"n_tx\":4}}" (Just "{\"ma\":{\"final_balance\":3,\"n_tx\":4},\"mb\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-main "{\"m\\u0061\":{\"final_balance\":1,\"n_tx\":2}}" (Just "{\"ma\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-main "{\"ma\":{\"final_balance\":1,\"n_tx\":2},\"ma\":{\"final_balance\":3,\"n_tx\":4}}" (Just "{\"ma\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-main "{\"ma\":{\"final_balance\":1,\"n_tx\":2},\"m\\u0061\":{\"final_balance\":3,\"n_tx\":4}}" (Just "{\"ma\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-main "{\"ma\":null}" Nothing
+balances-main "{\"m1\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test " \t\r\n{\"mabc\":{\"final_balance\":1,\"n_tx\":2}} \t\r\n" Nothing
+balances-test " {\n\"mabc\" :\n {\n\"final_balance\" :\n1 ,\n\"n_tx\" :\n2 }\n }\n" Nothing
+balances-test "\f{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}\v" Nothing
+balances-test "\194\160{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}\NUL" Nothing
+balances-test "\239\187\191{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}} x" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}," Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2}} // comment" Nothing
+balances-test "[{\"mabc\":{\"final_balance\":1,\"n_tx\":2}}]" Nothing
+balances-test "" Nothing
+balances-test " " Nothing
+balances-test "null" Nothing
+balances-test "{}" (Just "{}")
+balances-test "[]" Nothing
+balances-test "0" Nothing
+balances-test "\"\"" Nothing
+balances-test "\255\254" Nothing
+balances-test "{" Nothing
+balances-test "{\"mabc\"" Nothing
+balances-test "{\"mabc\":{\"fin" Nothing
+balances-test "{\"mabc\":{\"final_bal" Nothing
+balances-test "{\"mabc\":{\"final_balance\":" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_t" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2} ,}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":1}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},new:1}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},'new':1}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},\"new\"}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":}" Nothing
+balances-test "{\"mabc\":{\"final_balance\":1,\"n_tx\":2} \"new\":1}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" (Just "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-test " \t\r\n{\"tabc\":{\"final_balance\":1,\"n_tx\":2}} \t\r\n" (Just "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-test " {\n\"tabc\" :\n {\n\"final_balance\" :\n1 ,\n\"n_tx\" :\n2 }\n }\n" (Just "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}")
+balances-test "\f{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}\v" Nothing
+balances-test "\194\160{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}\NUL" Nothing
+balances-test "\239\187\191{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}} x" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}," Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2}} // comment" Nothing
+balances-test "[{\"tabc\":{\"final_balance\":1,\"n_tx\":2}}]" Nothing
+balances-test "" Nothing
+balances-test " " Nothing
+balances-test "null" Nothing
+balances-test "{}" (Just "{}")
+balances-test "[]" Nothing
+balances-test "0" Nothing
+balances-test "\"\"" Nothing
+balances-test "\255\254" Nothing
+balances-test "{" Nothing
+balances-test "{\"tabc\"" Nothing
+balances-test "{\"tabc\":{\"fin" Nothing
+balances-test "{\"tabc\":{\"final_bal" Nothing
+balances-test "{\"tabc\":{\"final_balance\":" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_t" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2} ,}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":1}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},new:1}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},'new':1}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},\"new\"}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2},\"new\":}" Nothing
+balances-test "{\"tabc\":{\"final_balance\":1,\"n_tx\":2} \"new\":1}" Nothing
+balances-test "{}" (Just "{}")
+balances-test "{\"mb\":{\"n_tx\":2,\"final_balance\":1},\"ma\":{\"final_balance\":3,\"n_tx\":4}}" Nothing
+balances-test "{\"m\\u0061\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+balances-test "{\"ma\":{\"final_balance\":1,\"n_tx\":2},\"ma\":{\"final_balance\":3,\"n_tx\":4}}" Nothing
+balances-test "{\"ma\":{\"final_balance\":1,\"n_tx\":2},\"m\\u0061\":{\"final_balance\":3,\"n_tx\":4}}" Nothing
+balances-test "{\"ma\":null}" Nothing
+balances-test "{\"m1\":{\"final_balance\":1,\"n_tx\":2}}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250}" (Just "{\"hash\":\"00ff\",\"size\":250}")
+tx " \t\r\n{\"hash\":\"00ff\",\"size\":250} \t\r\n" (Just "{\"hash\":\"00ff\",\"size\":250}")
+tx " {\n\"hash\" :\n\"00ff\" ,\n\"size\" :\n250 }\n" (Just "{\"hash\":\"00ff\",\"size\":250}")
+tx "\f{\"hash\":\"00ff\",\"size\":250}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250}\v" Nothing
+tx "\194\160{\"hash\":\"00ff\",\"size\":250}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250}\NUL" Nothing
+tx "\239\187\191{\"hash\":\"00ff\",\"size\":250}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250}{\"hash\":\"00ff\",\"size\":250}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250} x" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250}," Nothing
+tx "{\"hash\":\"00ff\",\"size\":250} // comment" Nothing
+tx "[{\"hash\":\"00ff\",\"size\":250}]" Nothing
+tx "" Nothing
+tx " " Nothing
+tx "null" Nothing
+tx "{}" Nothing
+tx "[]" Nothing
+tx "0" Nothing
+tx "\"\"" Nothing
+tx "\255\254" Nothing
+tx "{" Nothing
+tx "{\"hash\"" Nothing
+tx "{\"hash\":\"00ff" Nothing
+tx "{\"hash\":\"00ff\",\"siz" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250,}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250 ,}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250,\"new\":1}" (Just "{\"hash\":\"00ff\",\"size\":250}")
+tx "{\"hash\":\"00ff\",\"size\":250,\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" (Just "{\"hash\":\"00ff\",\"size\":250}")
+tx "{\"hash\":\"00ff\",\"size\":250,new:1}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250,'new':1}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250,\"new\"}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250,\"new\":}" Nothing
+tx "{\"hash\":\"00ff\",\"size\":250 \"new\":1}" Nothing
+tx "{\"hash\":\"zz\",\"size\":-1}" (Just "{\"hash\":\"zz\",\"size\":-1}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}")
+dbstats " \t\r\n{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]} \t\r\n" (Just "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}")
+dbstats " {\n\"time\" :\n1 ,\n\"cache\" :\n {\n\"capacity\" :\n2 ,\n\"usage\" :\n3 }\n ,\n\"families\" :\n [\n ]\n }\n" (Just "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}")
+dbstats "\f{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}\v" Nothing
+dbstats "\194\160{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}\NUL" Nothing
+dbstats "\239\187\191{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]} x" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}," Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]} // comment" Nothing
+dbstats "[{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}]" Nothing
+dbstats "" Nothing
+dbstats " " Nothing
+dbstats "null" Nothing
+dbstats "{}" Nothing
+dbstats "[]" Nothing
+dbstats "0" Nothing
+dbstats "\"\"" Nothing
+dbstats "\255\254" Nothing
+dbstats "{" Nothing
+dbstats "{\"time\"" Nothing
+dbstats "{\"time\":1,\"ca" Nothing
+dbstats "{\"time\":1,\"cache\":{" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capac" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usag" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3}," Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"famil" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[],}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[] ,}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[],\"new\":1}" (Just "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[],\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" (Just "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[],new:1}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[],'new':1}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[],\"new\"}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[],\"new\":}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":2,\"usage\":3},\"families\":[] \"new\":1}" Nothing
+dbstats "{\"families\":[{\"files_by_level\":[1,null],\"live_data\":null,\"name\":\"x\"}],\"cache\":{},\"time\":0}" (Just "{\"time\":0,\"cache\":{\"capacity\":null,\"usage\":null},\"families\":[{\"name\":\"x\",\"live_data\":null,\"files_by_level\":[1,null]}]}")
+dbstats "{\"time\":1,\"cache\":null,\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":[],\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{},\"families\":[{\"name\":\"x\",\"files_by_level\":[]}]}" Nothing
+dbstats "{\"time\":1,\"cache\":{},\"families\":[[]]}" Nothing
+dbstats "{\"time\":-1,\"cache\":{\"capacity\":-1},\"families\":[]}" Nothing
+dbstats "{\"time\":1.0,\"cache\":{\"capacity\":1.0},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":1,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1e3,\"cache\":{\"capacity\":1e3},\"families\":[]}" (Just "{\"time\":1000,\"cache\":{\"capacity\":1000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1.5,\"cache\":{\"capacity\":1.5},\"families\":[]}" Nothing
+dbstats "{\"time\":null,\"cache\":{\"capacity\":null},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":0},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":0,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":-0},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":0,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":-0.0},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":0,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1.0},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":1,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e3},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":1000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1E3},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":1000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e+3},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":1000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1.50e1},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":15,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1000e-3},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":1,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":0e5},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":0,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1.5},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e-1},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":-1},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":-1e2},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":4294967295},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":4294967295,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":4294967296},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":4294967296,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":9223372036854775807},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":9223372036854775807,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":9223372036854775808},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":9223372036854775808,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":-9223372036854775808},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":-9223372036854775809},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":9223372036854775807.0},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":9223372036854775807,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":18446744073709551616},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":18446744073709551616,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":123456789012345678901234567890},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":123456789012345678901234567890,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e18},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":1000000000000000000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e19},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":10000000000000000000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e400},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1E400},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e1024},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":10000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e1025},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":10e1024},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":100000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e-1024},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e-1025},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":0e1000000000},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e1000000000},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e-1000000000},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":01},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":-},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":-01},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":+1},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":.5},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1.},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1.e1},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1e+},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":0x10},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1_000},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":NaN},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":Infinity},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":1 2},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":\"1\"},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":\"\"},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":null},\"families\":[]}" (Just "{\"time\":1,\"cache\":{\"capacity\":null,\"usage\":null},\"families\":[]}")
+dbstats "{\"time\":1,\"cache\":{\"capacity\":true},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":[1]},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":[]},\"families\":[]}" Nothing
+dbstats "{\"time\":1,\"cache\":{\"capacity\":{}},\"families\":[]}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"]}" (Just "{\"subscribe\":[\"blocks\"]}")
+subscribe " \t\r\n{\"subscribe\":[\"blocks\"]} \t\r\n" (Just "{\"subscribe\":[\"blocks\"]}")
+subscribe " {\n\"subscribe\" :\n [\n\"blocks\" ]\n }\n" (Just "{\"subscribe\":[\"blocks\"]}")
+subscribe "\f{\"subscribe\":[\"blocks\"]}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"]}\v" Nothing
+subscribe "\194\160{\"subscribe\":[\"blocks\"]}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"]}\NUL" Nothing
+subscribe "\239\187\191{\"subscribe\":[\"blocks\"]}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"]}{\"subscribe\":[\"blocks\"]}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"]} x" Nothing
+subscribe "{\"subscribe\":[\"blocks\"]}," Nothing
+subscribe "{\"subscribe\":[\"blocks\"]} // comment" Nothing
+subscribe "[{\"subscribe\":[\"blocks\"]}]" Nothing
+subscribe "" Nothing
+subscribe " " Nothing
+subscribe "null" Nothing
+subscribe "{}" Nothing
+subscribe "[]" Nothing
+subscribe "0" Nothing
+subscribe "\"\"" Nothing
+subscribe "\255\254" Nothing
+subscribe "{" Nothing
+subscribe "{\"subsc" Nothing
+subscribe "{\"subscribe\":" Nothing
+subscribe "{\"subscribe\":[\"bloc" Nothing
+subscribe "{\"subscribe\":[\"blocks\"],}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"] ,}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"],\"new\":1}" (Just "{\"subscribe\":[\"blocks\"]}")
+subscribe "{\"subscribe\":[\"blocks\"],\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" (Just "{\"subscribe\":[\"blocks\"]}")
+subscribe "{\"subscribe\":[\"blocks\"],new:1}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"],'new':1}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"],\"new\"}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"],\"new\":}" Nothing
+subscribe "{\"subscribe\":[\"blocks\"] \"new\":1}" Nothing
+subscribe "{\"subscribe\":[]}" (Just "{\"subscribe\":[]}")
+subscribe "{\"subscribe\":[1]}" Nothing
+subscribe "{\"subscribe\":\"blocks\"}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1}" (Just "{\"topic\":\"blocks\",\"seq\":1}")
+event " \t\r\n{\"topic\":\"blocks\",\"seq\":1} \t\r\n" (Just "{\"topic\":\"blocks\",\"seq\":1}")
+event " {\n\"topic\" :\n\"blocks\" ,\n\"seq\" :\n1 }\n" (Just "{\"topic\":\"blocks\",\"seq\":1}")
+event "\f{\"topic\":\"blocks\",\"seq\":1}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1}\v" Nothing
+event "\194\160{\"topic\":\"blocks\",\"seq\":1}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1}\NUL" Nothing
+event "\239\187\191{\"topic\":\"blocks\",\"seq\":1}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1}{\"topic\":\"blocks\",\"seq\":1}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1} x" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1}," Nothing
+event "{\"topic\":\"blocks\",\"seq\":1} // comment" Nothing
+event "[{\"topic\":\"blocks\",\"seq\":1}]" Nothing
+event "" Nothing
+event " " Nothing
+event "null" Nothing
+event "{}" Nothing
+event "[]" Nothing
+event "0" Nothing
+event "\"\"" Nothing
+event "\255\254" Nothing
+event "{" Nothing
+event "{\"topic" Nothing
+event "{\"topic\":\"blo" Nothing
+event "{\"topic\":\"blocks\",\"" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1,}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1 ,}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1,\"new\":1}" (Just "{\"topic\":\"blocks\",\"seq\":1}")
+event "{\"topic\":\"blocks\",\"seq\":1,\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}}" (Just "{\"topic\":\"blocks\",\"seq\":1}")
+event "{\"topic\":\"blocks\",\"seq\":1,new:1}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1,'new':1}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1,\"new\"}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1,\"new\":}" Nothing
+event "{\"topic\":\"blocks\",\"seq\":1 \"new\":1}" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]" (Just "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]")
+list " \t\r\n[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}] \t\r\n" (Just "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]")
+list " [\n {\n\"n\" :\n1 ,\n\"square\" :\n1 }\n ,\n {\n\"n\" :\n2 ,\n\"square\" :\n4 }\n ]\n" (Just "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]")
+list "\f[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]\v" Nothing
+list "\194\160[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]\NUL" Nothing
+list "\239\187\191[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}][{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}] x" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]," Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}] // comment" Nothing
+list "[[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4}]]" Nothing
+list "" Nothing
+list " " Nothing
+list "null" Nothing
+list "{}" Nothing
+list "[]" (Just "[]")
+list "0" Nothing
+list "\"\"" Nothing
+list "\255\254" Nothing
+list "[" Nothing
+list "[{\"n\":1" Nothing
+list "[{\"n\":1,\"squa" Nothing
+list "[{\"n\":1,\"square\":1}" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"squ" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4},]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4} ,]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4},\"new\":1]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4},\"new\":{\"a\":[1,\"\\u00e9\",null,{}]}]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4},new:1]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4},'new':1]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4},\"new\"]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4},\"new\":]" Nothing
+list "[{\"n\":1,\"square\":1},{\"n\":2,\"square\":4} \"new\":1]" Nothing
+list "[]" (Just "[]")
+list " [ ] " (Just "[]")
+list "[null]" Nothing
+list "[,]" Nothing
+list "[[]]" Nothing
+list "null" Nothing
+list "[{\"n\":1,\"square\":1} {}]" Nothing
+nullable "null" (Just "null")
+nullable " null " (Just "null")
+nullable "nul" Nothing
+nullable "nulll" Nothing
+nullable "NULL" Nothing
+nullable "null null" Nothing
+nullable "{\"n\":1,\"square\":1}" (Just "{\"n\":1,\"square\":1}")
+nullable "0" Nothing
+boolean "true" (Just "true")
+boolean "false" (Just "false")
+boolean " true\n" (Just "true")
+boolean "True" Nothing
+boolean "tru" Nothing
+boolean "truee" Nothing
+boolean "1" Nothing
+boolean "\"true\"" Nothing
+boolean "null" Nothing
+bodies ("reads","POST","/read/item","{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":null}") (200,[("Content-Type","application/json")],"{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":null}")
+bodies ("reads","POST","/read/item","") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Unexpected end-of-input, expecting JSON value\"}")
+bodies ("reads","POST","/read/item","{") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Unexpected end-of-input, expecting record key literal or }\"}")
+bodies ("reads","POST","/read/item","null") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Null\"}")
+bodies ("reads","POST","/read/item","[]") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered Array\"}")
+bodies ("reads","POST","/read/item","\"lamp\"") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $: parsing Item failed, expected Object, but encountered String\"}")
+bodies ("reads","POST","/read/item","{} x") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Trailing garbage\"}")
+bodies ("reads","POST","/read/item","{\"id\":7,}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Unexpected \\\",}\\\", expecting key literal\"}")
+bodies ("reads","POST","/read/item","{\"id\":01}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Number literal with leading zero\"}")
+bodies ("reads","POST","/read/item","{\"id\":\"\\ud800\"}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream\"}")
+bodies ("reads","POST","/read/item","{\"id\":\"\255\"}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Cannot decode input: Data.Text.Internal.Encoding.decodeUtf8: Invalid UTF-8 stream\"}")
+bodies ("reads","POST","/read/item","{\"id\":\"a\nb\"}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Unespected control character while parsing string literal\"}")
+bodies ("reads","POST","/read/item","{}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $: key \\\"id\\\" not found\"}")
+bodies ("reads","POST","/read/item","{\"id\":null}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.id: parsing Word32 failed, expected Number, but encountered Null\"}")
+bodies ("reads","POST","/read/item","{\"id\":\"7\"}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.id: parsing Word32 failed, expected Number, but encountered String\"}")
+bodies ("reads","POST","/read/item","{\"id\":1.5}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 1.5\"}")
+bodies ("reads","POST","/read/item","{\"id\":-1}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow -1.0\"}")
+bodies ("reads","POST","/read/item","{\"id\":4294967296}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 4.294967296e9\"}")
+bodies ("reads","POST","/read/item","{\"id\":1e1000000000}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.id: parsing Word32 failed, value is either floating or will cause over or underflow 1.0e1000000000\"}")
+bodies ("reads","POST","/read/item","{\"id\":7,\"name\":7}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.name: parsing Text failed, expected String, but encountered Number\"}")
+bodies ("reads","POST","/read/item","{\"id\":7,\"name\":\"lamp\",\"tags\":[\"a\",1]}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.tags[1]: parsing Text failed, expected String, but encountered Number\"}")
+bodies ("reads","POST","/read/item","{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":-1}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.price: parsing Natural failed, unexpected negative number -1\"}")
+bodies ("reads","POST","/read/item","{\"id\":7,\"name\":\"lamp\",\"tags\":[],\"price\":\"\\\"\\u00e9\\ud83d\\ude00\"}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $.price: parsing Natural failed, expected Number, but encountered String\"}")
+bodies ("reads","POST","/read/balances","{\"x\\\"\\u00e9\":{}}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $: not an address of this network\"}")
+bodies ("reads","POST","/read/balances","{\"ma\":1}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $: parsing Balance failed, expected Object, but encountered Number\"}")
+bodies ("reads","POST","/read/balances","{\"ma\":{\"n_tx\":1}}") (400,[("Content-Type","application/json")],"{\"error\":\"user-error\",\"message\":\"Failed to parse request body: Error in $: key \\\"final_balance\\\" not found\"}")
+bodies ("reads","POST","/read/balances","                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         ") (413,[("Content-Type","application/json")],"{\"error\":\"request-too-large\",\"message\":\"Request too large\"}")

@@ -38,9 +38,11 @@ extra-source-files:
     data/swagger-ui/swagger-ui.css
     scripts/make-test-certificates.sh
     scripts/update-swagger-ui.sh
+    test/data/read.txt
     test/data/test-ca.pem
     test/data/test-server-key.pem
     test/data/test-server.pem
+    test/data/written.txt
 
 source-repository head
   type: git
@@ -87,6 +89,7 @@ test-suite spec
   other-modules:
       CompressionSpec
       PiecesSpec
+      RecordedSpec
       RouterSpec
       ServerSpec
       SpecHook

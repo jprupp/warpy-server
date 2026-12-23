@@ -29,7 +29,8 @@ extra-source-files:
   # notice, which must go wherever the files go
   - data/swagger-ui/*
   - scripts/*
-  # the certificates of the tests of TLS: test fixtures, keys public
+  # the certificates of the tests of TLS (test fixtures, keys public) and
+  # the recorded JSON of test/RecordedSpec.hs
   - test/data/*
 ghc-options:
   - -Wall
