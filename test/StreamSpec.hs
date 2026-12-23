@@ -95,8 +95,9 @@ measured c e size = withCall c e () $ \next -> do
 spec :: Spec
 spec = describe "a stream of 50 MB served through a bound of 4 KiB" $ do
   -- a few pieces read ahead, the chunks of the network, and the rest of the
-  -- process: a body held whole would be 50 MB
-  let fits peak = peak < 4_000_000
+  -- process: a body held whole would be 50 MB, and the actions that were
+  -- run, held until the end, 3 MB or more with optimisation
+  let fits peak = peak < 1_500_000
   it "sends a JSON list a page at a time" $ withBounded $ \c -> do
     Right (n, b, peak) <- measured c longList T.length
     (n, b) `shouldBe` (total `div` 1002, 1000 * (total `div` 1002))

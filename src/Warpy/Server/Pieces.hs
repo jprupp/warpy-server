@@ -79,11 +79,12 @@ data PieceRead = PieceRead
 openPieces :: Pieces -> IO (IO (Maybe PieceRead), IO ())
 openPieces p = start p.readAhead p.actions
 
--- | 'openPieces' of so many ahead and of actions. Nothing here holds the
--- record of the pieces: it holds the head of the list of actions, and with
--- it every piece read, which would make the memory of an answer its length.
+-- | 'openPieces' of so many ahead and of actions. Nothing here may hold the
+-- record of the pieces, which holds the head of the list of actions: every
+-- action run would stay until the answer ends. So how many to read ahead is
+-- taken out of the record at once, and not by a thunk that keeps the record.
 start :: Int -> [IO (Maybe L.ByteString)] -> IO (IO (Maybe PieceRead), IO ())
-start n actions = do
+start !n actions = do
   state <- newIORef (NotStarted actions)
   let finish = writeIORef state Finished >> return Nothing
       pull =

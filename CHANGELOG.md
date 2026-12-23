@@ -24,6 +24,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A piece that an answer is waiting for is cancelled when the request ends
   early. It ran on before.
+- The actions of an answer in pieces are let go as they are run. With
+  optimisation, about 100 bytes for each piece stayed until the answer ended.
 
 ### Removed
 
