@@ -3,7 +3,18 @@
 # For more information, please see the documentation at:
 #   https://docs.haskellstack.org/en/stable/topics/lock_files
 
-packages: []
+packages:
+- completed:
+    commit: 2adbb4c40f919ac016bc52e6d588d5870cc8f90b
+    git: https://github.com/jprupp/warpy
+    name: warpy
+    pantry-tree:
+      sha256: fa71012ae1ca65ad2343a3442235d0b877731812bce88e05b39f399ef6c67005
+      size: 3255
+    version: 0.2.0
+  original:
+    commit: 2adbb4c40f919ac016bc52e6d588d5870cc8f90b
+    git: https://github.com/jprupp/warpy
 snapshots:
 - completed:
     sha256: cf86d5a01ea6dca9f1d2350e5cfa944ab23a94e0b84fd02e6368861b24c42172

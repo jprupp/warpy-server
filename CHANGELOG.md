@@ -13,6 +13,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Needs warpy 0.2.0 (released with it under the same version).
+- The head, the first piece and the end of an answer in pieces go out together,
+  so an answer of one piece takes one send where it took three.
+- `openPieces` of `Warpy.Server.Pieces` gives a `PieceRead`, which says which
+  piece is the last.
+- The query string of a request is decoded once. With `RefusedByRoute`, so is
+  the capture of a route.
+
+### Fixed
+
+- A piece that an answer is waiting for is cancelled when the request ends
+  early. It ran on before.
 
 ### Removed
 
