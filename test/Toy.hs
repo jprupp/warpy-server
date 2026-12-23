@@ -483,7 +483,7 @@ balancesJson net =
     count = integerBetween (Just 0) Nothing
     enc m =
       A.dict
-        (A.text . (address net).render)
+        (address net).render
         ( \b ->
             A.pairs
               ( A.pair "final_balance" (A.integer (toInteger b.finalBalance))
