@@ -28,10 +28,10 @@
 -- = The cost
 --
 -- A lookup walks the trie once for each segment: a map lookup for a fixed
--- segment, and a parse for each capture tried. It backtracks only where a
--- fixed segment and a capture could both take the path, which in a real API
--- is a handful of places. It never compares a path with every route, as a
--- list of patterns would.
+-- segment, and a parse for each capture tried, which 'lookupShape' leaves
+-- out. It backtracks only where a fixed segment and a capture could both
+-- take the path, which in a real API is a handful of places. It never
+-- compares a path with every route, as a list of patterns would.
 module Warpy.Server.Router
   ( Trie,
     emptyTrie,

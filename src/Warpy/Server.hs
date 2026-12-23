@@ -519,15 +519,18 @@ application s routes
           -- @OPTIONS *@, which Warp gives as the path @["*"]@: it asks about
           -- the server, and no path of the API answers it
           isStar = isJust s.answersOptions && m == methodOptions && Wai.rawPathInfo req == "*"
-          fits r =
+          fits (Match r _) =
             isSocket r == ws
               && (r.info.method == wanted || (r.alsoPosted && m == methodPost && r.info.method == methodGet))
-          -- the routes of the path's shape, looked up only if no route takes
-          -- the path with its captures parsed
-          shaped = case s.badCapture of
-            RefusedByRoute -> [x | x <- lookupShape (Wai.pathInfo req) trie, fits x.route]
-            NoMatch -> []
-       in case [x | x <- matches, fits x.route] <> shaped of
+          candidates = case s.badCapture of
+            NoMatch -> filter fits matches
+            RefusedByRoute -> case filter fits (lookupShape (Wai.pathInfo req) trie) of
+              -- the route that takes the path or refuses it, whatever its
+              -- captures hold: the only one, or one that captures nothing.
+              -- Its request parses them, and they are not parsed here too
+              found@(Match _ caps : others) | null others || null caps -> found
+              shaped -> filter fits matches <> shaped
+       in case candidates of
             Match r caps : _ -> handle r caps req respond
             []
               | Just f <- s.answersOptions,

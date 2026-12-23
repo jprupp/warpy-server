@@ -26,6 +26,7 @@ import Network.Wai qualified as Wai
 import Network.Wai.Handler.Warp qualified as Warp
 import Network.Wai.Handler.WarpTLS qualified as WarpTLS
 import System.Directory (getTemporaryDirectory, removeFile)
+import System.IO.Unsafe (unsafePerformIO)
 import System.Mem (performMajorGC)
 import System.Timeout (timeout)
 import Test.Hspec
@@ -229,6 +230,18 @@ spec = do
     it "leaves a fixed segment and a parsed capture to their routes" $ withToy byRoute $ \_ _ c -> do
       call c bestItem () `shouldReturn` Right (Item (ItemId 1) "best" [] Nothing)
       call c getItem (GetItem (ItemId 7) True) `shouldReturn` Right (Item (ItemId 7) "lamp" [] (Just 1200))
+    it "is tried once for a request" $ do
+      tried <- newIORef []
+      let noted = mapCodec "Name" (\t -> unsafePerformIO (modifyIORef' tried (t :) >> return (Right t))) id textCodec
+          byName = get "An item by its name" (path "named" *> capture "name" noted id) (json itemJson)
+          item name = return (Item (ItemId 1) name [] Nothing)
+      app <-
+        either (fail . T.unpack . T.unlines) return $
+          application (byRoute (defaultSettings toyInfo toyErrors)) [serve byName item]
+      Warp.testWithApplication (return app) $ \port -> do
+        r <- rawGet port "/named/lamp"
+        H.responseStatus r `shouldBe` status200
+      readIORef tried `shouldReturn` ["lamp"]
     it "is not found under a method that the path does not take" $ withToy byRoute $ \_ port _ -> do
       r <- raw port methodDelete "/item/zzz" [] ""
       (H.responseStatus r, H.responseBody r) `shouldBe` (status404, notFoundBody)
