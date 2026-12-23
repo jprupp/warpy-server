@@ -613,9 +613,9 @@ application s routes
           !between = pieces.between
           !after = pieces.after
       (pull, stop) <- openPieces pieces
-      -- only the first action runs before the status: one that gives no
-      -- bytes sends the status at once, for a stream whose first piece
-      -- may be long in coming
+      -- only the first action runs before the status, which goes out with
+      -- its piece; one that gives no bytes sends the status at once, for a
+      -- stream whose first piece may be long in coming
       first <- tryHandler pull
       case first of
         Left ex -> stop >> failed ex respond
@@ -624,28 +624,27 @@ application s routes
         -- the pieces after the first must not outlive the answer
         Right firstPiece ->
           flip Ex.finally stop . respond . Wai.responseStream st hs $ \write flush ->
-            do
-              write before
-              flush
-              -- wrote: whether a piece is written, and a separator is
-              -- due before the next
-              let loop wrote =
-                    nextPiece pull >>= \case
-                      Nothing -> return ()
-                      Just more -> do
-                        write ((if wrote then between else mempty) <> B.lazyByteString more)
+            -- unsent: what goes out with the next piece; wrote: whether a
+            -- piece is written, and a separator is due before the next
+            let send unsent wrote = \case
+                  Nothing -> write (unsent <> after)
+                  Just p
+                    | p.final -> write (unsent <> item <> after)
+                    -- sent now: the next one may be long in coming
+                    | otherwise -> do
+                        write (unsent <> item)
                         flush
-                        loop True
-              case firstPiece of
-                Nothing -> return ()
-                Just bytes
-                  | L.null bytes -> loop False
-                  | otherwise -> write (B.lazyByteString bytes) >> flush >> loop True
-              write after
-    -- the next piece that is not empty
+                        nextPiece pull >>= send mempty (wrote || some)
+                    where
+                      some = not (L.null p.bytes)
+                      item
+                        | some = (if wrote then between else mempty) <> B.lazyByteString p.bytes
+                        | otherwise = mempty
+             in send before False firstPiece
+    -- the next piece that is not empty, or the last
     nextPiece pull =
       pull >>= \case
-        Just bytes | L.null bytes -> nextPiece pull
+        Just p | L.null p.bytes, not p.final -> nextPiece pull
         other -> return other
     failed ex respond = case s.errors.caught ex of
       Just e -> respond (errorResponse s.errors e)

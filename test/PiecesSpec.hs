@@ -2,15 +2,23 @@
 -- how the server writes them.
 module PiecesSpec (spec) where
 
+import Control.Concurrent.Async (withAsync)
+import Control.Concurrent.Chan (newChan, readChan, writeChan)
 import Control.Concurrent.MVar (newEmptyMVar, putMVar, readMVar, takeMVar)
-import Control.Exception (ErrorCall (..), finally, throwIO, try)
+import Control.Exception (ErrorCall (..), bracket, finally, throwIO, try)
 import Control.Monad (forM_, when)
+import Data.ByteString qualified as B
+import Data.ByteString.Char8 qualified as C
 import Data.ByteString.Lazy qualified as L
 import Data.IORef (atomicModifyIORef', newIORef, readIORef)
+import Data.Maybe (isNothing)
 import Data.Text qualified as T
 import Network.HTTP.Client qualified as H
 import Network.HTTP.Types (status200)
+import Network.Socket qualified as S
 import Network.Wai.Handler.Warp qualified as Warp
+import Network.Wai.Handler.Warp.Internal qualified as WarpI
+import Numeric (readHex)
 import System.Timeout (timeout)
 import Test.Hspec
 import Toy
@@ -31,8 +39,8 @@ broken = throwIO (ErrorCall "gone")
 
 -- | Every piece that 'openPieces' gives, each handed to the action, until
 -- the end.
-pullAll :: IO (Maybe L.ByteString) -> (L.ByteString -> IO ()) -> IO ()
-pullAll pull out = pull >>= maybe (return ()) (\b -> out b >> pullAll pull out)
+pullAll :: IO (Maybe PieceRead) -> (L.ByteString -> IO ()) -> IO ()
+pullAll pull out = pull >>= maybe (return ()) (\p -> out p.bytes >> pullAll pull out)
 
 -- | The pieces that 'openPieces' gives, in order.
 given :: Pieces -> IO [L.ByteString]
@@ -55,6 +63,44 @@ withServed act = do
       req <- H.parseRequest ("http://127.0.0.1:" <> show port <> "/item/best")
       act $ \ps -> atomicModifyIORef' current (const (ps, ())) >> H.responseBody <$> H.httpLbs req mgr
 
+-- | What the server hands to the socket for an answer of these pieces, one
+-- string a send. The pieces are given an action that waits for the next
+-- send: the first call for the first, and so on.
+sends :: (IO () -> Pieces) -> IO [B.ByteString]
+sends ps = do
+  sent <- newIORef []
+  gone <- newChan
+  let reply () = return (Outgoing status200 [] (InPieces (ps (readChan gone))))
+      noted sock = do
+        (client, from) <- S.accept sock
+        conn <- WarpI.socketConnection Warp.defaultSettings client
+        let handOver b = do
+              -- a copy, forced now: the server writes the next send into the same buffer
+              let !bytes' = B.copy b
+              atomicModifyIORef' sent (\bs -> (bytes' : bs, ()))
+              WarpI.connSendAll conn b
+              writeChan gone ()
+        return (conn {WarpI.connSendAll = handOver}, from)
+  app <- either (fail . T.unpack . T.unlines) return (application (defaultSettings toyInfo toyErrors) [serveReply bestItem reply])
+  bracket Warp.openFreePort (S.close . snd) $ \(port, sock) ->
+    withAsync (WarpI.runSettingsConnection Warp.defaultSettings (noted sock) app) $ \_ -> do
+      mgr <- H.newManager H.defaultManagerSettings
+      req <- H.parseRequest ("http://127.0.0.1:" <> show port <> "/item/best")
+      answered <- timeout 10000000 (H.httpLbs req mgr)
+      when (isNothing answered) (fail "a piece waits for a send that is not made")
+      reverse <$> readIORef sent
+
+-- | The body in a send of a chunked answer: its chunks, without their
+-- lengths and without the head.
+bodyIn :: B.ByteString -> B.ByteString
+bodyIn sent = chunks (if "HTTP/" `B.isPrefixOf` sent then B.drop 4 (snd (B.breakSubstring "\r\n\r\n" sent)) else sent)
+  where
+    chunks b = case readHex (C.unpack size) of
+      [(n, "")] | n > 0 -> B.take n (B.drop 2 rest) <> chunks (B.drop (n + 4) rest)
+      _ -> ""
+      where
+        (size, rest) = C.break (== '\r') b
+
 spec :: Spec
 spec = around_ (\run -> timeout 10000000 run >>= maybe (expectationFailure "hung") return) $
   describe "an answer in pieces" $ do
@@ -62,6 +108,16 @@ spec = around_ (\run -> timeout 10000000 run >>= maybe (expectationFailure "hung
       given (pieces 3 []) `shouldReturn` []
       given (pieces 3 [plain "a"]) `shouldReturn` ["a"]
       given (pieces 3 (map plain ["a", "", "bc", "d"])) `shouldReturn` ["a", "", "bc", "d"]
+    it "tells the last piece of its list from the others" $ do
+      let finals ps = do
+            (pull, _) <- openPieces ps
+            let go = pull >>= maybe (return []) (\p -> (p.final :) <$> go)
+            go
+      finals (pieces 3 [plain "a"]) `shouldReturn` [True]
+      forM_ [1, 2, 9] $ \n ->
+        finals (pieces n (map plain ["a", "b", "", "c"])) `shouldReturn` [False, False, False, True]
+      -- an action that ends the body is not known to before it runs
+      finals (pieces 2 [plain "a", return Nothing, plain "b"]) `shouldReturn` [False]
     it "ends the body where a piece gives nothing" $
       given (pieces 2 [plain "a", return Nothing, plain "b", plain "c"]) `shouldReturn` ["a"]
     it "has the same bytes when its pieces take turns to finish" $ do
@@ -81,12 +137,28 @@ spec = around_ (\run -> timeout 10000000 run >>= maybe (expectationFailure "hung
               ([plain "a", return Nothing, plain "b"], "[a]")
             ]
       forM_ cases $ \(ps, expected) -> answer (around' ps) `shouldReturn` expected
+    it "is sent with its head and its end in one packet if it is one piece" $ do
+      let listed n ps = (pieces n ps) {before = "[", between = ",", after = "]"}
+      forM_ [([], "[]"), ([plain ""], "[]"), ([plain "a"], "[a]")] $ \(ps, whole) -> do
+        got <- sends (\_ -> listed 4 ps)
+        map bodyIn got `shouldBe` [whole]
+        got `shouldSatisfy` all ("HTTP/1.1 200" `B.isPrefixOf`)
+        got `shouldSatisfy` all ("0\r\n\r\n" `B.isSuffixOf`)
+    it "is sent piece by piece, each before the next is there" $ do
+      -- a piece after the first is made only once the one before is sent
+      let listed ps = (pieces 1 ps) {before = "[", between = ",", after = "]"}
+      got <- sends $ \waitSent -> listed [plain "a", waitSent >> plain "b", waitSent >> plain "c"]
+      map bodyIn got `shouldBe` ["[a", ",b", ",c]"]
+    it "sends the head at once when its first piece is empty, and nothing for the empty ones after" $ do
+      let listed ps = (pieces 1 ps) {before = "[", between = ",", after = "]"}
+      got <- sends $ \waitSent -> listed [plain "", waitSent >> plain "", plain "a", waitSent >> plain "", plain ""]
+      map bodyIn got `shouldBe` ["[", "a", "]"]
     it "throws what a piece throws, once the pieces before it are given" $ do
       (pull, _) <- openPieces (pieces 2 [plain "[1", plain "2", broken, plain "3"])
       a <- pull
       b <- pull
       r <- try pull
-      (a, b) `shouldBe` (Just "[1", Just "2")
+      (a, b) `shouldBe` (Just (PieceRead "[1" False), Just (PieceRead "2" False))
       either (\(ErrorCall e) -> e) (const "") r `shouldBe` "gone"
     it "reads as many pieces at once as it is told, and no more" $
       forM_ [1, 3] $ \n -> do

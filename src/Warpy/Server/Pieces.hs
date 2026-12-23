@@ -21,10 +21,13 @@
 --
 -- The server runs the first action in the thread of the request, before it
 -- sends the status line, so that an error in it is answered as an error of
--- the API with its status. It then sends the first piece and runs the others
--- as the client takes them. A first action that gives no bytes (a page
--- without items) sends the status at once, which lets a stream of events
--- start although its first event may be long in coming.
+-- the API with its status. It then sends the first piece, in one packet with
+-- the status and headers if it is small, and runs the others as the client
+-- takes them. Each piece is sent as soon as it is read, and the last one
+-- together with what ends the body: an answer of one small piece is one
+-- packet. A first action that gives no bytes (a page without items) sends
+-- the status at once if others follow, which lets a stream of events start
+-- although its first event may be long in coming.
 --
 -- Once the first piece is read, up to so many of the others are read and
 -- encoded ahead, in parallel: the database and the encoder work while the
@@ -46,6 +49,7 @@
 -- its end ('Warpy.Client.callEach' says so).
 module Warpy.Server.Pieces
   ( Pieces (..),
+    PieceRead (..),
     openPieces,
     ahead,
   )
@@ -57,6 +61,14 @@ import Data.ByteString.Lazy qualified as L
 import Data.IORef (atomicModifyIORef', newIORef, readIORef, writeIORef)
 import Warpy.Response (Pieces (..))
 
+-- | A piece read: its bytes, and whether the actions end with it, so that
+-- what follows the pieces can be sent with it.
+data PieceRead = PieceRead
+  { bytes :: !L.ByteString,
+    final :: !Bool
+  }
+  deriving stock (Eq, Show)
+
 -- | Start reading pieces: an action that gives each piece in order, read
 -- and encoded whole by the thread that ran it, 'Nothing' after the last or
 -- where an action ended the body; and an action that cancels those still
@@ -64,13 +76,13 @@ import Warpy.Response (Pieces (..))
 -- others are read ahead once it is: an answer of one piece, the most
 -- common, starts no thread, and the first piece, which the status waits
 -- for anyway, loses nothing by it.
-openPieces :: Pieces -> IO (IO (Maybe L.ByteString), IO ())
+openPieces :: Pieces -> IO (IO (Maybe PieceRead), IO ())
 openPieces p = start p.readAhead p.actions
 
 -- | 'openPieces' of so many ahead and of actions. Nothing here holds the
 -- record of the pieces: it holds the head of the list of actions, and with
 -- it every piece read, which would make the memory of an answer its length.
-start :: Int -> [IO (Maybe L.ByteString)] -> IO (IO (Maybe L.ByteString), IO ())
+start :: Int -> [IO (Maybe L.ByteString)] -> IO (IO (Maybe PieceRead), IO ())
 start n actions = do
   state <- newIORef (NotStarted actions)
   let finish = writeIORef state Finished >> return Nothing
@@ -84,12 +96,12 @@ start n actions = do
               Just bytes -> do
                 (pullRest, stopRest) <- ahead n (map forced rest)
                 writeIORef state (Reading pullRest stopRest)
-                return (Just bytes)
+                return (Just (PieceRead bytes (null rest)))
           Reading pullRest stopRest ->
             pullRest >>= \case
-              Just (Just bytes) -> return (Just bytes)
+              Just (Just bytes, final) -> return (Just (PieceRead bytes final))
               -- an action ended the body: the ones run ahead are not wanted
-              Just Nothing -> stopRest >> finish
+              Just (Nothing, _) -> stopRest >> finish
               Nothing -> finish
           Finished -> return Nothing
       stop =
@@ -105,14 +117,14 @@ start n actions = do
 data Reading
   = NotStarted [IO (Maybe L.ByteString)]
   | -- | the first piece read: the read ahead of the others, and its stop
-    Reading (IO (Maybe (Maybe L.ByteString))) (IO ())
+    Reading (IO (Maybe (Maybe L.ByteString, Bool))) (IO ())
   | Finished
 
 -- | Run actions up to so many ahead, in parallel, and give an action that
--- gives their results in order, 'Nothing' after the last, and an action that
--- cancels the ones still running. An exception of an action comes out of
--- the action that gives its result.
-ahead :: Int -> [IO a] -> IO (IO (Maybe a), IO ())
+-- gives their results in order, each with whether it is the last, 'Nothing'
+-- after that, and an action that cancels the ones still running. An exception
+-- of an action comes out of the action that gives its result.
+ahead :: Int -> [IO a] -> IO (IO (Maybe (a, Bool)), IO ())
 ahead n acts = do
   ref <- newIORef ([], acts)
   let fill = mask_ $ do
@@ -133,12 +145,12 @@ ahead n acts = do
         fill
         first <- atomicModifyIORef' ref $ \case
           ([], waiting) -> (([], waiting), Nothing)
-          (x : xs, waiting) -> ((xs, waiting), Just x)
+          (x : xs, waiting) -> ((xs, waiting), Just (x, null xs && null waiting))
         case first of
           Nothing -> return Nothing
-          Just x -> do
+          Just (x, final) -> do
             r <- wait x
             fill
-            return (Just r)
+            return (Just (r, final))
       stop = readIORef ref >>= mapM_ (cancel :: Async a -> IO ()) . fst
   return (pull, stop)
