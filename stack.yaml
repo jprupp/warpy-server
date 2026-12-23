@@ -11,7 +11,7 @@ extra-deps:
   - git: https://github.com/jprupp/bytewise
     commit: fe45fa16a74f89222ec010f3986bed4ff486966f
   - git: https://github.com/jprupp/warpy
-    commit: 0dfbc10899ad6884e1e70491992b52b2311b96f7
+    commit: 15ecb083118b9790886889243e4362f61a59fd8d
 # For `stack --nix`: the one C library of the system that
 # the dependencies need is zlib, which the package zlib finds with
 # pkg-config (its flag pkg-config is on by default); websockets,

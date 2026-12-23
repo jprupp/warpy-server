@@ -196,6 +196,9 @@ While it runs, `http://127.0.0.1:8080/docs/` shows the API, and
   answers, the preflight's included.
 - **Compression** with zstd or gzip, as the client asks, of every answer as it
   is sent, streams included (`Warpy.Compression`).
+- **Long query strings.** The middleware `Warpy.Server.Query.quickQuery`, kept
+  outside the others, reads the query string in place of Warp, with the same
+  result and far less work when it holds a hundred ids or addresses.
 
 ## Compression
 
