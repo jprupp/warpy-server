@@ -31,6 +31,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- The OpenAPI file as YAML. `DocsPaths` has `alsoJson`, a list of other paths
+  that answer the JSON file, in place of `yaml`.
 - The library no longer depends on `case-insensitive`, `network` nor `warp`, and
   the tests no longer depend on `websockets`: none of them was imported.
 

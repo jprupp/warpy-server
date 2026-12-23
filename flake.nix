@@ -16,13 +16,13 @@
     # TEMPORARY: bytewise, whose Data.Bytewise.Json is the JSON of both, until
     # it is on Hackage
     bytewise = {
-      url = "git+file:///home/jprupp/.cache/haskoin-work/bytewise-json?rev=b2393f54cc2d92a7cf853f73cbd759fa99cab858";
+      url = "github:jprupp/bytewise/fe45fa16a74f89222ec010f3986bed4ff486966f";
       flake = false;
     };
     # TEMPORARY: warpy at its master commit (see stack.yaml), which carries
     # changes not yet on Hackage under the same version number
     warpy = {
-      url = "git+file:///home/jprupp/.cache/haskoin-work/warpy-json?rev=889df3e5b4efcde46ac21471c80c220bd0fe170c";
+      url = "github:jprupp/warpy/0dfbc10899ad6884e1e70491992b52b2311b96f7";
       flake = false;
     };
   };
@@ -37,8 +37,7 @@
       # our own libraries, not yet in nixpkgs
       overlay = final: prev: {
         bytewise = final.callCabal2nix "bytewise" bytewise { };
-        # TEMPORARY: without its tests, some of which fail on its move from aeson
-        warpy = pkgs.haskell.lib.dontCheck (final.callCabal2nix "warpy" warpy { });
+        warpy = final.callCabal2nix "warpy" warpy { };
       };
       cabalTools = hs: [ hs.hspec-discover ];
     };
