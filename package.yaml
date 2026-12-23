@@ -105,5 +105,3 @@ benchmarks:
       - warpy-server
       - http-types ^>= 0.12.4
       - wai ^>= 3.2.4
-      # its gzip middleware, for comparison
-      - wai-extra ^>= 3.1

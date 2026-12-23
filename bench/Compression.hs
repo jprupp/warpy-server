@@ -1,7 +1,6 @@
 -- | The cost of compressing answers with "Warpy.Compression": for each
 -- file of JSON given, the bytes that each coding and level makes of it
--- and the CPU time that it takes, through the middleware itself, and
--- through wai-extra's gzip middleware at its defaults for comparison.
+-- and the CPU time that it takes, through the middleware itself.
 --
 -- > stack bench --ba 'health.json block.json ...'
 module Main (main) where
@@ -15,7 +14,6 @@ import Data.Text qualified as T
 import Network.HTTP.Types (hAcceptEncoding, hContentType, status200)
 import Network.Wai qualified as Wai
 import Network.Wai.Internal qualified as WaiI
-import Network.Wai.Middleware.Gzip qualified as Gzip
 import System.CPUTime (getCPUTime)
 import System.Environment (getArgs)
 import Text.Printf (printf)
@@ -27,8 +25,7 @@ data Way = Way String Wai.Middleware BS.ByteString
 
 ways :: [Way]
 ways =
-  [ Way "gzip, wai-extra" (Gzip.gzip Gzip.defaultGzipSettings) "gzip",
-    Way "gzip 1" (level 1 1) "gzip",
+  [ Way "gzip 1" (level 1 1) "gzip",
     Way "gzip 6" (level 1 6) "gzip"
   ]
     <> [Way ("zstd " <> show z) (level z 1) "zstd" | z <- [-3, -1, 1, 2, 3]]
