@@ -53,6 +53,7 @@ library
       Warpy.Docs
       Warpy.Server
       Warpy.Server.Pieces
+      Warpy.Server.Query
       Warpy.Server.Router
   other-modules:
       Paths_warpy_server
@@ -87,6 +88,7 @@ test-suite spec
   other-modules:
       CompressionSpec
       PiecesSpec
+      QuerySpec
       RouterSpec
       ServerSpec
       SpecHook

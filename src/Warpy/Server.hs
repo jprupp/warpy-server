@@ -119,7 +119,7 @@ import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.Int (Int64)
 import Data.List (nub)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -134,7 +134,6 @@ import Network.HTTP.Types
     methodHead,
     methodOptions,
     methodPost,
-    parseQueryText,
     status101,
     status204,
   )
@@ -160,6 +159,7 @@ import Warpy.Request
   )
 import Warpy.Response (Outgoing (..), Payload (..), Response (..), mediaType)
 import Warpy.Server.Pieces
+import Warpy.Server.Query (parseQuery)
 import Warpy.Server.Router
 import Warpy.Socket (Channel, SocketEndpoint (..))
 import Warpy.Tree (Tree)
@@ -570,7 +570,7 @@ application s routes
       where
         -- whether the body of the request is a form of parameters
         form = s.readsForm (Wai.requestMethod req) (lookup hContentType (Wai.requestHeaders req))
-        queried = queryOf req
+        queried = texts (Wai.queryString req)
         refusedQuery = refused queried
         refused query = case nub [k | (k, _) <- query, k `notElem` r.accepted] of
           unknown | s.refuseUnknown, not (null unknown) -> Just (Unknown unknown r.accepted)
@@ -583,7 +583,7 @@ application s routes
             Just most -> maybe (Left (BodyTooLarge most)) (Right . Just) <$> readUpTo most req
           return $ do
             read' <- body
-            let fields = maybe [] (textPairs . parseQueryText . L.toStrict) read'
+            let fields = maybe [] (texts . parseQuery . L.toStrict) read'
                 query = if form then queried <> fields else queried
             maybe (Right ()) Left (if form then refused query else refusedQuery)
             return
@@ -661,9 +661,8 @@ application s routes
     failed ex respond = case s.errors.caught ex of
       Just e -> respond (errorResponse s.errors e)
       Nothing -> s.errors.internal ex >>= respond . errorResponse s.errors
-    queryOf req = textPairs [(utf8 k, utf8 <$> v) | (k, v) <- Wai.queryString req]
+    texts parameters = [(utf8 k, maybe "" utf8 v) | (k, v) <- parameters]
     utf8 = TE.decodeUtf8With lenientDecode
-    textPairs kvs = [(k, fromMaybe "" v) | (k, v) <- kvs]
 
 -- | Whether a route is a WebSocket endpoint.
 isSocket :: Route r m -> Bool
