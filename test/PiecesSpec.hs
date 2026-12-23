@@ -85,7 +85,11 @@ sendsOf answer = do
               WarpI.connSendAll conn b
               writeChan gone ()
         return (conn {WarpI.connSendAll = handOver}, from)
-  app <- either (fail . T.unpack . T.unlines) return (application (defaultSettings toyInfo toyErrors) [serveReply bestItem reply])
+  app <-
+    either
+      (fail . T.unpack . T.unlines)
+      return
+      (application (defaultSettings toyInfo toyErrors) [serveReply bestItem reply])
   bracket Warp.openFreePort (S.close . snd) $ \(port, sock) ->
     withAsync (WarpI.runSettingsConnection Warp.defaultSettings (noted sock) app) $ \_ -> do
       mgr <- H.newManager H.defaultManagerSettings
