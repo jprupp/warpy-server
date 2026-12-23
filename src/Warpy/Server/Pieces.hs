@@ -143,13 +143,14 @@ ahead n acts = do
             fill
       pull = do
         fill
-        first <- atomicModifyIORef' ref $ \case
-          ([], waiting) -> (([], waiting), Nothing)
-          (x : xs, waiting) -> ((xs, waiting), Just (x, null xs && null waiting))
-        case first of
-          Nothing -> return Nothing
-          Just (x, final) -> do
+        readIORef ref >>= \case
+          ([], _) -> return Nothing
+          (x : xs, waiting) -> do
+            let !final = null xs && null waiting
+            -- among the running until its result is there, so that stop
+            -- cancels it if this thread is stopped while it waits
             r <- wait x
+            atomicModifyIORef' ref (\(running, rest) -> ((drop 1 running, rest), ()))
             fill
             return (Just (r, final))
       stop = readIORef ref >>= mapM_ (cancel :: Async a -> IO ()) . fst

@@ -4,8 +4,8 @@ module PiecesSpec (spec) where
 
 import Control.Concurrent.Async (withAsync)
 import Control.Concurrent.Chan (newChan, readChan, writeChan)
-import Control.Concurrent.MVar (newEmptyMVar, putMVar, readMVar, takeMVar)
-import Control.Exception (ErrorCall (..), bracket, finally, throwIO, try)
+import Control.Concurrent.MVar (newEmptyMVar, putMVar, readMVar, takeMVar, tryTakeMVar)
+import Control.Exception (ErrorCall (..), bracket, finally, mask_, onException, throwIO, try)
 import Control.Monad (forM_, when)
 import Data.ByteString qualified as B
 import Data.ByteString.Char8 qualified as C
@@ -215,3 +215,19 @@ spec = around_ (\run -> timeout 10000000 run >>= maybe (expectationFailure "hung
       stop
       takeMVar cancelled
       readIORef finished `shouldReturn` False
+    it "cancels the read that it waited for, if it is stopped after its thread was" $ do
+      started <- newEmptyMVar
+      blocker <- newEmptyMVar
+      cancelled <- newEmptyMVar
+      let slow = do
+            putMVar started ()
+            takeMVar blocker `onException` putMVar cancelled ()
+            plain "late"
+      (pull, stop) <- openPieces (pieces 3 [plain "a", slow])
+      _ <- pull
+      -- masked, the thread is stopped only where it waits for the piece
+      withAsync (mask_ pull) $ \_ -> takeMVar started
+      stop
+      stopped <- tryTakeMVar cancelled
+      putMVar blocker ()
+      stopped `shouldBe` Just ()
