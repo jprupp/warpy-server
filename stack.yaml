@@ -1,6 +1,11 @@
 # The snapshot of haskoin-store, the first user of warpy, so that they
 # build against the same packages: GHC 9.12.4.
 resolver: nightly-2026-12-18
+# The example program of wai-websockets, on by default, is what brings
+# wai-app-static, wai-extra and aeson into the build. Nothing here uses them.
+flags:
+  wai-websockets:
+    example: false
 packages:
   - .
 extra-deps:
