@@ -447,9 +447,8 @@ spec = do
     it "sends the requests of the page to the root of the API, relative to the file" $ withToy id $ \_ port _ -> do
       j <- rawGet port "/docs/openapi.json"
       (serversOf =<< A.decode (H.responseBody j)) `shouldBe` Just [A.object [("url", "../")]]
-    it "serves at the paths of a site that it replaces, as haskoin-store's" $ do
-      let older = [["swagger.yaml"], ["old", "api.json"]]
-          storePaths = DocsPaths {page = [], json = ["openapi.json"], alsoJson = older, assets = []}
+    it "serves the page at the root, as haskoin-store does" $ do
+      let storePaths = DocsPaths {page = [], json = ["openapi.json"], assets = []}
       withToy (\s -> s {docs = Just storePaths}) $ \_ port _ -> do
         page <- rawGet port "/"
         H.responseStatus page `shouldBe` status200
@@ -458,19 +457,12 @@ spec = do
         j <- rawGet port "/openapi.json"
         (serversOf =<< A.decode (H.responseBody j)) `shouldBe` Just [A.object [("url", "./")]]
         lookup hContentType (H.responseHeaders j) `shouldBe` Just "application/json"
-        -- an old address of the file answers the same bytes, as JSON
-        y <- rawGet port "/swagger.yaml"
-        (H.responseStatus y, lookup hContentType (H.responseHeaders y)) `shouldBe` (status200, Just "application/json")
-        H.responseBody y `shouldBe` H.responseBody j
-        -- one in a folder names the root of the API from there
-        deep <- rawGet port "/old/api.json"
-        (serversOf =<< A.decode (H.responseBody deep)) `shouldBe` Just [A.object [("url", "../")]]
         gone <- rawGet port "/docs/openapi.json"
         H.responseStatus gone `shouldBe` status404
         css <- rawGet port "/swagger-ui-5.36.0/swagger-ui.css"
         H.responseStatus css `shouldBe` status200
     it "reads the file from another folder by a relative address" $ do
-      let apart = DocsPaths {page = ["docs"], json = ["openapi.json"], alsoJson = [], assets = ["static"]}
+      let apart = DocsPaths {page = ["docs"], json = ["openapi.json"], assets = ["static"]}
       withToy (\s -> s {docs = Just apart}) $ \_ port _ -> do
         page <- rawGet port "/docs/"
         let shown = L.toStrict (H.responseBody page)

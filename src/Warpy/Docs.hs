@@ -11,13 +11,11 @@
 -- The documentation site of an API: its OpenAPI file, as JSON, and a page
 -- that shows it with Swagger UI. The server of the API serves it at
 -- paths that the application chooses, a t'DocsPaths': under @\/docs\/@ by
--- default, or where an older site had them, so that the links to it keep
--- working. For example, a page at @\/@, its file at @\/openapi.json@, and the
--- same file at @\/swagger.yaml@, where readers of an older site ask for it
--- (JSON is YAML too):
+-- default, or elsewhere. For example, a page at @\/@ and its file at
+-- @\/openapi.json@:
 --
 -- @
--- DocsPaths {page = [], json = [\"openapi.json\"], alsoJson = [[\"swagger.yaml\"]], assets = []}
+-- DocsPaths {page = [], json = [\"openapi.json\"], assets = []}
 -- @
 --
 -- = Offline, from the package
@@ -77,9 +75,6 @@ data DocsPaths = DocsPaths
     page :: ![Text],
     -- | the OpenAPI file as JSON, which the page reads
     json :: ![Text],
-    -- | other paths that answer the same file, also as JSON, such as those
-    -- that an older site had: @[]@ for none
-    alsoJson :: ![[Text]],
     -- | the folder under which the folder of the assets goes, named with
     -- the version of Swagger UI
     assets :: ![Text]
@@ -89,13 +84,13 @@ data DocsPaths = DocsPaths
 -- | Everything under one path: @docsUnder [\"docs\"]@ is the page at
 -- @\/docs\/@, @\/docs\/openapi.json@ and the assets under @\/docs\/swagger-ui-5.36.0\/@.
 docsUnder :: [Text] -> DocsPaths
-docsUnder p = DocsPaths p (p <> ["openapi.json"]) [] p
+docsUnder p = DocsPaths p (p <> ["openapi.json"]) p
 
 -- | The documentation of an API, made when the server starts.
 data Site = Site
   { paths :: !DocsPaths,
-    -- | the OpenAPI file, by the path that answers it
-    files :: ![([Text], L.ByteString)],
+    -- | the OpenAPI file
+    file :: !L.ByteString,
     page :: !L.ByteString
   }
 
@@ -104,21 +99,21 @@ site :: DocsPaths -> Text -> Tree -> Site
 site ps title tree =
   Site
     { paths = ps,
-      files = [(p, openApiJson (served p)) | p <- ps.json : ps.alsoJson],
+      file = openApiJson served,
       page = docsPage title (relative ps.page ps.json) (relative ps.page (assetsOf ps))
     }
   where
     -- the file with a relative server, the root seen from its folder, if
     -- the application named none
-    served file = case tree of
+    served = case tree of
       TObject kvs
-        | "servers" `notElem` map fst kvs -> TObject (insertServers (rootFrom file) kvs)
+        | "servers" `notElem` map fst kvs -> TObject (insertServers rootOfApi kvs)
       _ -> tree
     -- after the info, where OpenAPI puts them
     insertServers url kvs =
       let (before, after) = break ((== "info") . fst) kvs
        in before <> take 1 after <> [("servers", TArray [TObject [("url", TString url)]])] <> drop 1 after
-    rootFrom file = case length file - 1 of
+    rootOfApi = case length ps.json - 1 of
       0 -> "./"
       n -> T.replicate n "../"
 
@@ -140,7 +135,7 @@ answerDocs s req
   | path == s.paths.page && not (null path) =
       Just (Wai.responseLBS status301 [(hLocation, Wai.rawPathInfo req <> "/")] "")
   | path == s.paths.page || path == s.paths.page <> [""] = Just (html s.page)
-  | Just j <- lookup path s.files = Just (Wai.responseLBS status200 [(hContentType, "application/json")] j)
+  | path == s.paths.json = Just (Wai.responseLBS status200 [(hContentType, "application/json")] s.file)
   | otherwise = case splitAt (length dir) path of
       (d, [name]) | d == dir -> asset name
       _ -> Nothing
