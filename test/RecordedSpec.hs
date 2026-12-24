@@ -487,20 +487,18 @@ documents = do
   return (whole <> small <> concat placed)
   where
     placements =
-      [ ( "as-an-older-site",
+      [ ( "at-the-root",
           DocsPaths
             { page = [],
               json = ["openapi.json"],
-              alsoJson = [["swagger.yaml"], ["old", "api.json"]],
               assets = []
             },
-          ["/", "/openapi.json", "/swagger.yaml", "/old/api.json"]
+          ["/", "/openapi.json"]
         ),
         ( "apart",
           DocsPaths
             { page = ["a", "page"],
               json = ["a", "files", "api\"<\x1f600>.json"],
-              alsoJson = [],
               assets = ["b"]
             },
           ["/a/page/", "/a/files/api%22%3C%F0%9F%98%80%3E.json"]
