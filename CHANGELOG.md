@@ -15,9 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `docsHead` of `Settings`: HTML added at the end of the head of the
   documentation page, for a look or an icon of the application's own. The page
   is the same as before without it.
+- `Warpy.Server.Upgrade`: `isWebSocketsReq` and `websocketsApp`, which upgrade
+  a request to a WebSocket, copied from wai-websockets.
 
 ### Changed
 
+- No longer needs wai-websockets.
 - Needs warpy 0.2.0 (released with it under the same version).
 - JSON is written and read with `Data.Bytewise.Json` of bytewise, as in warpy,
   in place of aeson. The bytes written are the same.

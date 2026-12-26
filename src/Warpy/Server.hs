@@ -138,7 +138,6 @@ import Network.HTTP.Types
     status204,
   )
 import Network.Wai qualified as Wai
-import Network.Wai.Handler.WebSockets qualified as WaiWS
 import Network.Wai.Internal qualified as WaiI
 import Network.WebSockets qualified as WS
 import Warpy.Client (channelOf)
@@ -161,6 +160,7 @@ import Warpy.Response (Outgoing (..), Payload (..), Response (..), mediaType)
 import Warpy.Server.Pieces
 import Warpy.Server.Query (parseQuery)
 import Warpy.Server.Router
+import Warpy.Server.Upgrade (isWebSocketsReq, websocketsApp)
 import Warpy.Socket (Channel, SocketEndpoint (..))
 import Warpy.Tree (Tree)
 
@@ -518,7 +518,7 @@ application s routes
     -- GET and HEAD alone
     route onDocs req respond =
       let matches = lookupPath (Wai.pathInfo req) trie
-          ws = WaiWS.isWebSocketsReq req
+          ws = isWebSocketsReq req
           m = Wai.requestMethod req
           wanted = if m == methodHead then methodGet else m
           -- @OPTIONS *@, which Warp gives as the path @["*"]@: it asks about
@@ -609,7 +609,7 @@ application s routes
         Right opening ->
           tryHandler opening >>= \case
             Left ex -> failed ex respond
-            Right sock -> case WaiWS.websocketsApp WS.defaultConnectionOptions sock req of
+            Right sock -> case websocketsApp WS.defaultConnectionOptions sock req of
               Just res -> respond res
               Nothing -> respond (errorResponse s.errors s.errors.notFound)
     reply act respond = do

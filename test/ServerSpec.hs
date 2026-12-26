@@ -33,6 +33,7 @@ import ToyServer
 import Warpy
 import Warpy.Cors qualified as Cors
 import Warpy.Server
+import Warpy.Server.Upgrade (isWebSocketsReq)
 
 -- | The toy application with settings, or a failed test.
 toyApp :: (Settings ToyError () () -> Settings ToyError () ()) -> State -> IO Wai.Application
@@ -525,6 +526,11 @@ spec = do
       withToy (telling seen) $ \_ port _ -> do
         r <- rawGet port "/numbers?count=5000"
         report seen `shouldReturn` Just (Sent status200 (L.length (H.responseBody r)) True)
+  describe "a request to upgrade" $
+    it "is one of a WebSocket by its header alone, in letters of either case" $ do
+      let asks headers = isWebSocketsReq Wai.defaultRequest {Wai.requestHeaders = headers}
+      map asks [[("Upgrade", "websocket")], [("upgrade", "WebSocket")], [("Upgrade", "h2c")], []]
+        `shouldBe` [True, True, False, False]
   describe "a WebSocket refused before it opens" $ do
     it "is answered with the API's error, its status and its body" $ withToy id $ \st port _ -> do
       writeIORef st.healthy False
