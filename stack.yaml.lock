@@ -5,26 +5,26 @@
 
 packages:
 - completed:
-    commit: e518fdffb3053295a377c18b9ac3fce8ae4ff25d
+    commit: cd07ecdc6c05714a00aa9627bf8fa719561c0c48
     git: https://github.com/jprupp/bytewise
     name: bytewise
     pantry-tree:
-      sha256: 437e7fc3dd56e749769d3a3d0001fb27c9f711319cb512bf5875d3df36535cab
+      sha256: 14659624331c4133e3a1c437c64a998be96d27ced32b47446226e005d4892b61
       size: 1145
     version: 0.1.0
   original:
-    commit: e518fdffb3053295a377c18b9ac3fce8ae4ff25d
+    commit: cd07ecdc6c05714a00aa9627bf8fa719561c0c48
     git: https://github.com/jprupp/bytewise
 - completed:
-    commit: 40e9c7b329ac0dc53554bead99d2dfa6b09ffff8
+    commit: f689ee577f699272eba37474fb4be48b81acc625
     git: https://github.com/jprupp/warpy
     name: warpy
     pantry-tree:
-      sha256: 9b8c4cd6fc55a3317d674ab552e12a3f12b086a9cb8c80a0d4dce0ce78a17345
+      sha256: bdc51f467d4f18bf50daa35f41b5b4ec0b9961c4ff3a9338bfd917ffb5cc5b87
       size: 3452
     version: 0.2.0
   original:
-    commit: 40e9c7b329ac0dc53554bead99d2dfa6b09ffff8
+    commit: f689ee577f699272eba37474fb4be48b81acc625
     git: https://github.com/jprupp/warpy
 snapshots:
 - completed:

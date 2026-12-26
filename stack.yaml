@@ -9,9 +9,9 @@ extra-deps:
   # with its Hackage version when it is released, and the git inputs of
   # flake.nix likewise.
   - git: https://github.com/jprupp/bytewise
-    commit: e518fdffb3053295a377c18b9ac3fce8ae4ff25d
+    commit: cd07ecdc6c05714a00aa9627bf8fa719561c0c48
   - git: https://github.com/jprupp/warpy
-    commit: 40e9c7b329ac0dc53554bead99d2dfa6b09ffff8
+    commit: f689ee577f699272eba37474fb4be48b81acc625
 # For `stack --nix`: the one C library of the system that
 # the dependencies need is zlib, which the package zlib finds with
 # pkg-config (its flag pkg-config is on by default); websockets,
