@@ -16,13 +16,13 @@
     # TEMPORARY: bytewise, whose Data.Bytewise.Json is the JSON of both, until
     # it is on Hackage
     bytewise = {
-      url = "github:jprupp/bytewise/fe45fa16a74f89222ec010f3986bed4ff486966f";
+      url = "github:jprupp/bytewise/cd07ecdc6c05714a00aa9627bf8fa719561c0c48";
       flake = false;
     };
     # TEMPORARY: warpy at its master commit (see stack.yaml), which carries
     # changes not yet on Hackage under the same version number
     warpy = {
-      url = "github:jprupp/warpy/037a8d709e2d33552dbf2177eae59708a44bea0a";
+      url = "github:jprupp/warpy/f689ee577f699272eba37474fb4be48b81acc625";
       flake = false;
     };
   };
