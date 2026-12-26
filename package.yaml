@@ -59,7 +59,6 @@ library:
     # zlib's gzip as a stream (Data.Streaming.Zlib), which warp uses too
     - streaming-commons ^>= 0.2.2
     - wai ^>= 3.2.4
-    - wai-websockets ^>= 3.0.1
     - websockets ^>= 0.13
     # zstd, compiled from the copy of the C library that the package
     # carries (its flag standalone, on by default): nothing to install
