@@ -80,8 +80,8 @@ sendsOf answer = do
       noted sock = do
         (client, from) <- S.accept sock
 #if MIN_VERSION_warp(3,5,0)
-        context <- WarpI.newConnContext Warp.defaultSettings
-        conn <- WarpI.socketConnection Warp.defaultSettings context client
+        fresh <- WarpI.newConnContext Warp.defaultSettings
+        conn <- WarpI.socketConnection Warp.defaultSettings fresh client
 #else
         conn <- WarpI.socketConnection Warp.defaultSettings client
 #endif
