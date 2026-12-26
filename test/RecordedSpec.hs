@@ -178,7 +178,7 @@ written =
     ("answers", concat <$> sequence [toyAnswers, unwellAnswers, changedAnswers, streamAnswers]),
     ("answers-at-hand", answersAtHand),
     ("answers-doubles", answersOfDoubles),
-    ("page", return [line "page" (t, f, a) (docsPage t f a) | (t, f, a) <- pages]),
+    ("page", return [line "page" (t, f, a) (docsPage "" t f a) | (t, f, a) <- pages]),
     ("document", documents)
   ]
   where

@@ -185,7 +185,8 @@ While it runs, `http://127.0.0.1:8080/docs/` shows the API, and
 - **WebSocket endpoints** with typed messages each way, on the same router.
 - **Documentation site.** The OpenAPI file as JSON, and a Swagger UI page
   embedded in the library (`swaggerUiVersion`), at paths that the application
-  chooses (`DocsPaths`).
+  chooses (`DocsPaths`), with a stylesheet of the application's own if it
+  gives one (`docsHead`).
 - **Cross-origin requests.** The router answers a browser's preflight
   (`OPTIONS`) itself, for the paths that have routes, when the setting
   `answersOptions` is set, with the methods of the path and the headers of

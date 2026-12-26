@@ -390,6 +390,10 @@ data Settings e r m = Settings
     apiInfo :: !Info,
     -- | the paths of the documentation site, 'Nothing' for none
     docs :: !(Maybe DocsPaths),
+    -- | HTML added as it is at the end of the head of the documentation
+    -- page, after the stylesheet of Swagger UI: a @\<style\>@ element that
+    -- changes its look, an icon. Empty by default
+    docsHead :: !Text,
     -- | how to answer a path that has routes, none of the request's method
     wrongMethod :: !WrongMethod,
     -- | answer an @OPTIONS@ request in the router, with 204, for a path that
@@ -467,6 +471,7 @@ defaultSettings i errs =
       fallback = Nothing,
       apiInfo = i,
       docs = Just (docsUnder ["docs"]),
+      docsHead = "",
       wrongMethod = NotAllowed405,
       answersOptions = Nothing
     }
@@ -490,7 +495,7 @@ application s routes
   | not (null problems) = Left problems
   | otherwise = case openApiOf s routes of
       Left ps -> Left ps
-      Right tree -> Right (app (fmap (\p -> site p s.apiInfo.title tree) s.docs))
+      Right tree -> Right (app (fmap (\p -> site p s.docsHead s.apiInfo.title tree) s.docs))
   where
     problems =
       [ "two routes have the method and path " <> TE.decodeLatin1 m <> " " <> t

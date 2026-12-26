@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 0.2.0 (unreleased)
 
+### Added
+
+- `docsHead` of `Settings`: HTML added at the end of the head of the
+  documentation page, for a look or an icon of the application's own. The page
+  is the same as before without it.
+
 ### Changed
 
 - Needs warpy 0.2.0 (released with it under the same version).
