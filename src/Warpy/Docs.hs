@@ -33,6 +33,13 @@
 -- path, so a browser can keep them for a year (@Cache-Control: immutable@)
 -- and never mixes two versions.
 --
+-- = The look of the page
+--
+-- The page has the look of Swagger UI. An application gives it another with
+-- the field @docsHead@ of its settings: HTML that goes at the end of the
+-- page's head, after the stylesheet of Swagger UI, so that a @\<style\>@
+-- element there overrides it.
+--
 -- = Where the requests of the page go
 --
 -- A file whose 'Warpy.OpenApi.Info' names no servers is served with one,
@@ -94,13 +101,14 @@ data Site = Site
     page :: !L.ByteString
   }
 
--- | The site of an OpenAPI file at its paths, for an API of a title.
-site :: DocsPaths -> Text -> Tree -> Site
-site ps title tree =
+-- | The site of an OpenAPI file at its paths, for an API of a title, with
+-- the HTML that the application adds to the head of the page.
+site :: DocsPaths -> Text -> Text -> Tree -> Site
+site ps extra title tree =
   Site
     { paths = ps,
       file = openApiJson served,
-      page = docsPage title (relative ps.page ps.json) (relative ps.page (assetsOf ps))
+      page = docsPage extra title (relative ps.page ps.json) (relative ps.page (assetsOf ps))
     }
   where
     -- the file with a relative server, the root seen from its folder, if
@@ -156,10 +164,11 @@ answerDocs s req
         [(hContentType, ct), (hCacheControl, "public, max-age=31536000, immutable")]
         (L.fromStrict bytes)
 
--- | The page, for an API of a title, given the addresses of its file and of
--- the folder of its assets, relative to it.
-docsPage :: Text -> Text -> Text -> L.ByteString
-docsPage title fileUrl assets =
+-- | The page, with HTML to add at the end of its head, for an API of a
+-- title, given the addresses of its file and of the folder of its assets,
+-- relative to it.
+docsPage :: Text -> Text -> Text -> Text -> L.ByteString
+docsPage extra title fileUrl assets =
   L.fromStrict . TE.encodeUtf8 . T.unlines $
     [ "<!DOCTYPE html>",
       "<html lang=\"en\">",
@@ -168,7 +177,7 @@ docsPage title fileUrl assets =
       "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">",
       "<title>" <> escape title <> "</title>",
       "<link rel=\"stylesheet\" href=\"" <> assets <> "/swagger-ui.css\">",
-      "</head>",
+      extra <> "</head>",
       "<body>",
       "<div id=\"swagger-ui\"></div>",
       "<script src=\"" <> assets <> "/swagger-ui-bundle.js\"></script>",

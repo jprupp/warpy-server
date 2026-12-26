@@ -461,6 +461,11 @@ spec = do
         H.responseStatus gone `shouldBe` status404
         css <- rawGet port "/swagger-ui-5.36.0/swagger-ui.css"
         H.responseStatus css `shouldBe` status200
+    it "adds the application's HTML to the head, after Swagger UI's stylesheet" $ do
+      withToy (\s -> s {docsHead = "<style>body { margin: 0 }</style>"}) $ \_ port _ -> do
+        page <- rawGet port "/docs/"
+        L.toStrict (H.responseBody page)
+          `shouldSatisfy` BS.isInfixOf "/swagger-ui.css\">\n<style>body { margin: 0 }</style></head>"
     it "reads the file from another folder by a relative address" $ do
       let apart = DocsPaths {page = ["docs"], json = ["openapi.json"], assets = ["static"]}
       withToy (\s -> s {docs = Just apart}) $ \_ port _ -> do
