@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 -- | The pieces of an answer ('Pieces'): how 'openPieces' reads them, and
 -- how the server writes them.
 module PiecesSpec (spec) where
@@ -77,7 +79,12 @@ sendsOf answer = do
   let reply () = return (answer (readChan gone))
       noted sock = do
         (client, from) <- S.accept sock
+#if MIN_VERSION_warp(3,5,0)
+        context <- WarpI.newConnContext Warp.defaultSettings
+        conn <- WarpI.socketConnection Warp.defaultSettings context client
+#else
         conn <- WarpI.socketConnection Warp.defaultSettings client
+#endif
         let handOver b = do
               -- a copy, forced now: the server writes the next send into the same buffer
               let !bytes' = B.copy b
