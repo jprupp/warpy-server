@@ -2,10 +2,10 @@ name: CI
 
 # Built and tested once with Stack, on Ubuntu 26.04 against the C libraries
 # that it packages, with the Haddock documentation, by the shared workflow of
-# jprupp/tools: .github/workflows/haskell-stack.yml there says more. Stack
-# takes warpy from the commit that stack.yaml pins. It also checks what a
-# change adds: no line of 120 characters or more, and no problem of the
-# comment check of haskell-dev docs.
+# jprupp/tools: .github/workflows/haskell-stack.yml there says more. It
+# builds with the stack.yaml of jprupp/haskoin and the newest warpy. It also
+# checks what a change adds: no line of 120 characters or more, and no problem
+# of the comment check of haskell-dev docs.
 
 on:
   push:

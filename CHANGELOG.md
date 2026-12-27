@@ -40,6 +40,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Removed
 
+- `stack.yaml` and `flake.nix`: those of [jprupp/haskoin](https://github.com/jprupp/haskoin)
+  build the package.
 - The OpenAPI file as YAML, and the field `yaml` of `DocsPaths`. The file is
   JSON, at one address.
 - The library no longer depends on `case-insensitive`, `network` nor `warp`, and
