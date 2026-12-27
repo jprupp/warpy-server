@@ -271,7 +271,7 @@ them with Stack instead.
 Nix sees only files that git knows: `git add -N` a new file before building. The flake names the project's binary
 cache, `https://packages.haskoin.com/nix`; Nix uses it for a user it trusts, or with `--accept-flake-config`.
 
-CI builds with Stack on every push. The tests run a toy API, in the shapes of
+The tests run a toy API, in the shapes of
 haskoin-store's, over a real socket. It is the same toy API that warpy's tests
 call with its client. A property runs 10 cases (`test/SpecHook.hs`), and the
 edges of a compressed stream (no piece, empty pieces, flushes in a row or
