@@ -253,23 +253,8 @@ unchanged on the wire.
 
 ## Building and testing
 
-The `stack.yaml` and the Nix flake that build this package are in
-[jprupp/haskoin](https://github.com/jprupp/haskoin), which has every package of the
-project as a submodule, this one in `repos/warpy-server`. In a clone of it:
-
-```sh
-stack test warpy-server                                       # build and test with Stack
-nix build '.?submodules=1#warpy-server'                       # the library
-nix build '.?submodules=1#checks.x86_64-linux.warpy-server'   # the same, with its tests run in Nix's sandbox
-nix develop '.?submodules=1#warpy-server'                     # a shell with GHC and the dependencies
-```
-
-[haskell-dev](https://github.com/jprupp/tools) is the everyday tool: in the folder of this package, `haskell-dev build`,
-`haskell-dev test` and `haskell-dev docs` run Cabal in that shell, compiling only what changed; `--stack` runs one of
-them with Stack instead.
-
-Nix sees only files that git knows: `git add -N` a new file before building. The flake names the project's binary
-cache, `https://packages.haskoin.com/nix`; Nix uses it for a user it trusts, or with `--accept-flake-config`.
+Follow the [Haskoin development guide](https://github.com/jprupp/haskoin/blob/master/DEVELOPMENT.md).
+In `repos/warpy-server`, run `haskell-dev test`.
 
 The tests run a toy API, in the shapes of
 haskoin-store's, over a real socket. It is the same toy API that warpy's tests

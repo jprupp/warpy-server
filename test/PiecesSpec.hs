@@ -71,6 +71,16 @@ withServed act = do
 sends :: (IO () -> Pieces) -> IO [B.ByteString]
 sends ps = sendsOf (Outgoing status200 [] . InPieces . ps)
 
+-- | Wrap an accepted socket, supplying the connection context required by Warp 3.5.
+connectionFor :: S.Socket -> IO WarpI.Connection
+#if MIN_VERSION_warp(3,5,0)
+connectionFor client = do
+  fresh <- WarpI.newConnContext Warp.defaultSettings
+  WarpI.socketConnection Warp.defaultSettings fresh client
+#else
+connectionFor client = WarpI.socketConnection Warp.defaultSettings client
+#endif
+
 -- | 'sends' of any answer, to a client that reads no compressed one.
 sendsOf :: (IO () -> Outgoing) -> IO [B.ByteString]
 sendsOf answer = do
@@ -79,12 +89,7 @@ sendsOf answer = do
   let reply () = return (answer (readChan gone))
       noted sock = do
         (client, from) <- S.accept sock
-#if MIN_VERSION_warp(3,5,0)
-        fresh <- WarpI.newConnContext Warp.defaultSettings
-        conn <- WarpI.socketConnection Warp.defaultSettings fresh client
-#else
-        conn <- WarpI.socketConnection Warp.defaultSettings client
-#endif
+        conn <- connectionFor client
         let handOver b = do
               -- a copy, forced now: the server writes the next send into the same buffer
               let !bytes' = B.copy b
