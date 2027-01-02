@@ -73,7 +73,6 @@ tests:
       - hspec-discover
     dependencies:
       - warpy-server
-      - warpy
       - async ^>= 2.2
       - bytewise >= 0.1 && < 0.2
       - containers >= 0.6 && < 0.9

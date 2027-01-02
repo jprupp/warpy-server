@@ -127,7 +127,7 @@ test-suite spec
     , wai >=3.2.4 && <3.3
     , warp >=3.4 && <3.6
     , warp-tls ==3.4.*
-    , warpy
+    , warpy ==0.2.0
     , warpy-server
     , zstd >=0.1.3 && <0.2
   default-language: GHC2024
