@@ -5,7 +5,7 @@ cabal-version: 1.12
 -- see: https://github.com/sol/hpack
 
 name:           warpy-server
-version:        0.2.0
+version:        0.2.1
 synopsis:       The server of warpy's JSON web APIs on Warp, with their documentation site
 description:    Serves the endpoints described with the package warpy on Warp: a router
                 over a trie of path segments, typed handlers in IO, responses encoded from
@@ -79,7 +79,7 @@ library
     , streaming-commons >=0.2.2 && <0.3
     , text >=2.0 && <2.2
     , wai >=3.2.4 && <3.3
-    , warpy ==0.2.0
+    , warpy ==0.2.*
     , websockets ==0.13.*
     , zstd >=0.1.3 && <0.2
   default-language: GHC2024
@@ -127,7 +127,7 @@ test-suite spec
     , wai >=3.2.4 && <3.3
     , warp >=3.4 && <3.6
     , warp-tls ==3.4.*
-    , warpy ==0.2.0
+    , warpy ==0.2.*
     , warpy-server
     , zstd >=0.1.3 && <0.2
   default-language: GHC2024
@@ -152,6 +152,6 @@ benchmark compression
     , http-types >=0.12.4 && <0.13
     , text >=2.0 && <2.2
     , wai >=3.2.4 && <3.3
-    , warpy ==0.2.0
+    , warpy ==0.2.*
     , warpy-server
   default-language: GHC2024
